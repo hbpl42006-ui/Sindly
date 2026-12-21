@@ -15,12 +15,25 @@ def _generate_order_number() -> str:
     return f"SND-{stamp}-{suffix}"
 
 
+class OrderQuerySet(models.QuerySet):
+    def visible_to_merchant(self):
+        """Unpaid online orders (awaiting payment / payment failed) never reach the store."""
+        return self.exclude(status="payment_pending").exclude(
+            status="cancelled", payment_method="cashfree", payment_status="failed"
+        )
+
+    def revenue_eligible(self):
+        """Orders that count towards revenue/analytics."""
+        return self.exclude(status__in=["cancelled", "payment_pending"])
+
+
 class Order(TimeStampedModel):
     """
     Immutable snapshot of a customer's order at checkout time.
     """
 
     class Status(models.TextChoices):
+        PAYMENT_PENDING = "payment_pending", "Awaiting payment"
         PLACED = "placed", "Placed"
         CONFIRMED = "confirmed", "Confirmed"
         PREPARING = "preparing", "Preparing"
@@ -31,7 +44,8 @@ class Order(TimeStampedModel):
 
     class PaymentMethod(models.TextChoices):
         COD = "cod", "Cash on Delivery"
-        ONLINE = "online", "Online Payment"
+        ONLINE = "online", "Online Payment"  # legacy alias of cashfree
+        CASHFREE = "cashfree", "Pay Online (Cashfree)"
 
     class PaymentStatus(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -82,6 +96,8 @@ class Order(TimeStampedModel):
         max_digits=9, decimal_places=6, null=True, blank=True
     )
     notes = models.TextField(blank=True)
+
+    objects = OrderQuerySet.as_manager()
 
     class Meta:
         ordering = ["-created_at"]
@@ -148,6 +164,7 @@ class Payment(TimeStampedModel):
         COD = "cod", "Cash on Delivery"
         RAZORPAY = "razorpay", "Razorpay"
         STRIPE = "stripe", "Stripe"
+        CASHFREE = "cashfree", "Cashfree"
 
     order = models.ForeignKey(
         Order, on_delete=models.CASCADE, related_name="payments"
@@ -161,6 +178,9 @@ class Payment(TimeStampedModel):
     )
     gateway_order_id = models.CharField(max_length=120, blank=True)
     gateway_transaction_id = models.CharField(max_length=120, blank=True)
+    # Cashfree Payment Session ID: handed to the app to open the checkout UI.
+    gateway_payment_session_id = models.CharField(max_length=255, blank=True)
+    gateway_status = models.CharField(max_length=32, blank=True)  # raw gateway status string
     status = models.CharField(
         max_length=16, choices=Order.PaymentStatus.choices, default=Order.PaymentStatus.PENDING
     )

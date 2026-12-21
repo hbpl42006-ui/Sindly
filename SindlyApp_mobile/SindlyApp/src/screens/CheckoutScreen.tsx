@@ -20,7 +20,7 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { CartStackParamList } from "../navigation/types";
 import { colors, radius, shadow, spacing, typography } from "../theme/colors";
-import { CustomerAddress, PaymentMethod } from "../types";
+import { CustomerAddress, OrderDetail, PaymentMethod } from "../types";
 
 type Props = NativeStackScreenProps<CartStackParamList, "Checkout">;
 
@@ -112,20 +112,20 @@ export function CheckoutScreen({ navigation }: Props) {
       setError("Please select or add a delivery address.");
       return;
     }
-    if (paymentMethod === "online") {
-      setError("Online payment gateway is coming soon. Please select Cash on Delivery.");
-      return;
-    }
-
     setSubmitting(true);
     try {
       const order = await placeOrder({
         address_id: selectedAddressId,
-        payment_method: paymentMethod,
+        payment_method: paymentMethod === "online" ? "cashfree" : paymentMethod,
         notes: notes.trim(),
         coupon_code: coupon ? coupon.code : undefined,
       });
       await refreshCart();
+      if (order.online_payment) {
+        const { online_payment: session, ...rest } = order;
+        navigation.replace("OnlinePayment", { order: rest as OrderDetail, session });
+        return;
+      }
       navigation.replace("OrderConfirmation", { order });
     } catch (e) {
       const msg = extractApiError(e, "Could not place order. Please try again.");
@@ -279,7 +279,6 @@ export function CheckoutScreen({ navigation }: Props) {
           <TouchableOpacity
             style={[
               styles.paymentOption,
-              styles.paymentOptionDisabled,
               paymentMethod === "online" && styles.paymentOptionActive,
             ]}
             onPress={() => setPaymentMethod("online")}
@@ -288,8 +287,8 @@ export function CheckoutScreen({ navigation }: Props) {
               <Text style={styles.iconEmoji}>💳</Text>
             </View>
             <View style={styles.flex}>
-              <Text style={styles.paymentTitle}>Online Payment (UPI / Card)</Text>
-              <Text style={styles.paymentSub}>Coming soon</Text>
+              <Text style={styles.paymentTitle}>Pay Online</Text>
+              <Text style={styles.paymentSub}>UPI, cards, netbanking, wallets</Text>
             </View>
             <View
               style={[

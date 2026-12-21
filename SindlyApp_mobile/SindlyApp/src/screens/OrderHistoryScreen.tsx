@@ -19,6 +19,7 @@ import { OrderStatus, OrderSummary } from "../types";
 type Props = NativeStackScreenProps<AccountStackParamList, "Orders">;
 
 const STATUS_COLOR: Record<OrderStatus, string> = {
+  payment_pending: colors.primary,
   placed: colors.primary,
   confirmed: colors.primaryDark,
   preparing: colors.warning,

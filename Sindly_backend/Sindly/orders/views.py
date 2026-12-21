@@ -1,23 +1,32 @@
+import json
+import logging
 from decimal import Decimal
 
 from accounts.models import CustomerAddress
+from django.conf import settings
 from cart.models import Cart
 from django.db import transaction
 from django.db.models import F
 from inventory.models import Inventory
 from merchants.models import ServiceZone
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_exempt
+from django.http import HttpResponse
 from rest_framework import status, viewsets
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from . import payments as cashfree
 from .models import Order, OrderItem, OrderStatusHistory, Payment
 from .serializers import (
     CheckoutSerializer,
     OrderDetailSerializer,
     OrderListSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class CheckoutView(APIView):
@@ -41,6 +50,17 @@ class CheckoutView(APIView):
         payment_method = serializer.validated_data["payment_method"]
         notes = serializer.validated_data.get("notes", "").strip()
         coupon_code = serializer.validated_data.get("coupon_code", "").strip()
+        if payment_method == Order.PaymentMethod.ONLINE:  # legacy alias
+            payment_method = Order.PaymentMethod.CASHFREE
+        is_online = payment_method == Order.PaymentMethod.CASHFREE
+        if is_online and not cashfree.is_configured():
+            return Response(
+                {
+                    "code": "GATEWAY_NOT_CONFIGURED",
+                    "message": "Online payment is not available right now. Please use Cash on Delivery.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         with transaction.atomic():
             cart = (
@@ -182,7 +202,7 @@ class CheckoutView(APIView):
                 user=request.user,
                 merchant=cart.merchant,
                 merchant_name_snapshot=cart.merchant.name,
-                status=Order.Status.PLACED,
+                status=Order.Status.PAYMENT_PENDING if is_online else Order.Status.PLACED,
                 payment_method=payment_method,
                 payment_status=Order.PaymentStatus.PENDING,
                 subtotal=subtotal,
@@ -219,19 +239,16 @@ class CheckoutView(APIView):
 
             OrderStatusHistory.objects.create(
                 order=order,
-                status=Order.Status.PLACED,
-                note="Order placed successfully.",
+                status=Order.Status.PAYMENT_PENDING if is_online else Order.Status.PLACED,
+                note="Awaiting online payment." if is_online else "Order placed successfully.",
             )
 
             Payment.objects.create(
                 order=order,
                 amount=total_amount,
                 method=payment_method,
-                gateway=(
-                    Payment.Gateway.COD
-                    if payment_method == Order.PaymentMethod.COD
-                    else Payment.Gateway.RAZORPAY
-                ),
+                gateway=Payment.Gateway.CASHFREE if is_online else Payment.Gateway.COD,
+                gateway_order_id=order.order_number if is_online else "",
                 status=Order.PaymentStatus.PENDING,
             )
 
@@ -249,14 +266,51 @@ class CheckoutView(APIView):
             cart.merchant = None
             cart.save(update_fields=["merchant", "updated_at"])
 
+        payment_info = None
+        if is_online:
+            # Network call happens OUTSIDE the DB transaction. If Cashfree is
+            # unreachable we undo the reservation so no stock stays locked.
+            try:
+                cf = cashfree.create_cashfree_order(order, request.user)
+                session_id = cf.get("payment_session_id", "")
+                if not session_id:
+                    raise cashfree.CashfreeError("No payment_session_id in Cashfree response")
+            except cashfree.CashfreeError:
+                logger.exception("Cashfree create-order failed for %s", order.order_number)
+                with transaction.atomic():
+                    locked = Order.objects.select_for_update().get(pk=order.pk)
+                    cashfree.release_and_cancel(locked, "Could not start online payment.")
+                return Response(
+                    {
+                        "code": "PAYMENT_GATEWAY_ERROR",
+                        "message": "We couldn't start the online payment. Your cart is unchanged, please try again or use Cash on Delivery.",
+                    },
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
+            Payment.objects.filter(order=order).update(
+                gateway_payment_session_id=session_id,
+                gateway_status=str(cf.get("order_status", ""))[:32],
+            )
+            payment_info = {
+                "gateway": "cashfree",
+                "payment_session_id": session_id,
+                "cashfree_order_id": order.order_number,
+                "environment": settings.CASHFREE_ENVIRONMENT,
+            }
+
         order = (
             Order.objects.prefetch_related("items", "status_history", "payments")
             .get(pk=order.pk)
         )
-        from realtime.broadcast import broadcast_new_order
+        data = OrderDetailSerializer(order).data
+        if payment_info:
+            data["online_payment"] = payment_info
+        else:
+            # COD: placed immediately, merchant is notified right away (unchanged).
+            from realtime.broadcast import broadcast_new_order
 
-        broadcast_new_order(order)
-        return Response(OrderDetailSerializer(order).data, status=status.HTTP_201_CREATED)
+            broadcast_new_order(order)
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class OrderViewSet(viewsets.ReadOnlyModelViewSet):
@@ -315,4 +369,112 @@ class OnlinePaymentWebhookStubView(APIView):
                 "message": "Webhook verification is not configured yet.",
             },
             status=status.HTTP_501_NOT_IMPLEMENTED,
+        )
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class CashfreeWebhookView(APIView):
+    """
+    POST /api/v1/payments/cashfree/webhook/
+
+    Called server-to-server by Cashfree (no cookies / JWT), so CSRF is exempt;
+    the HMAC signature check below is the ONLY thing that authenticates it and
+    is never skipped. Always verify BEFORE touching any order.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = []
+
+    EVENTS = {
+        "PAYMENT_SUCCESS_WEBHOOK": "success",
+        "PAYMENT_FAILED_WEBHOOK": "failed",
+        "PAYMENT_USER_DROPPED_WEBHOOK": "failed",
+    }
+
+    def post(self, request):
+        raw = request._request.body  # exact bytes Cashfree signed
+        signature = request.headers.get("x-webhook-signature", "")
+        timestamp = request.headers.get("x-webhook-timestamp", "")
+        if not cashfree.verify_webhook_signature(raw, timestamp, signature):
+            logger.warning("Rejected Cashfree webhook with invalid/missing signature")
+            return Response({"code": "INVALID_SIGNATURE"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            return Response({"code": "INVALID_PAYLOAD"}, status=status.HTTP_400_BAD_REQUEST)
+
+        outcome = self.EVENTS.get(payload.get("type"))
+        if outcome is None:
+            return Response({"status": "ignored"})  # unrelated event: acknowledge
+        data = payload.get("data") or {}
+        order_number = (data.get("order") or {}).get("order_id", "")
+        pay = data.get("payment") or {}
+        result = cashfree.apply_payment_outcome(
+            order_number,
+            outcome,
+            amount=pay.get("payment_amount") if outcome == "success" else None,
+            cf_payment_id=pay.get("cf_payment_id", ""),
+            gateway_status=str(pay.get("payment_status", "")),
+            raw=payload,
+        )
+        if result == "unknown_order":
+            logger.warning("Cashfree webhook for unknown order %s", order_number)
+        return Response({"status": result})
+
+
+class OrderPaymentStatusView(APIView):
+    """
+    GET /api/v1/orders/{id}/payment-status/
+
+    Fallback for a delayed/missed webhook: asks Cashfree for the live status and
+    syncs our DB if it differs, then returns the current local state.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, order_id):
+        order = Order.objects.filter(pk=order_id, user=request.user).first()
+        if order is None:
+            return Response({"code": "ORDER_NOT_FOUND", "message": "Order not found."}, status=404)
+        gateway_status = ""
+        if (
+            order.payment_method == Order.PaymentMethod.CASHFREE
+            and order.status == Order.Status.PAYMENT_PENDING
+            and cashfree.is_configured()
+        ):
+            try:
+                gateway_status = cashfree.sync_from_cashfree(order)
+            except cashfree.CashfreeError:
+                logger.warning("Cashfree status fetch failed for %s", order.order_number, exc_info=True)
+            order.refresh_from_db()
+        return Response(
+            {
+                "order_id": order.id,
+                "order_status": order.status,
+                "payment_status": order.payment_status,
+                "payment_method": order.payment_method,
+                "gateway_status": gateway_status,
+                "is_final": order.status != Order.Status.PAYMENT_PENDING,
+            }
+        )
+
+
+class CashfreeReturnView(APIView):
+    """
+    GET /api/v1/payments/cashfree/return/?order_id=...
+    Browser/WebView lands here after Cashfree checkout. It carries no authority:
+    the app confirms the real result via the webhook / payment-status endpoint.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        return HttpResponse(
+            "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<body style='font-family:sans-serif;text-align:center;margin-top:20vh'>"
+            "<h2>Processing your payment...</h2><p>You can return to the Sindly app.</p>",
+            content_type="text/html",
         )

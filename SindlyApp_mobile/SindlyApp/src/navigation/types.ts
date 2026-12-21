@@ -1,4 +1,4 @@
-import { CustomerAddress, OrderDetail } from "../types";
+import { CustomerAddress, OnlinePaymentSession, OrderDetail } from "../types";
 
 export type HomeStackParamList = {
   Home: undefined;
@@ -9,6 +9,7 @@ export type HomeStackParamList = {
 export type CartStackParamList = {
   CartHome: undefined;
   Checkout: undefined;
+  OnlinePayment: { order: OrderDetail; session: OnlinePaymentSession };
   OrderConfirmation: { order: OrderDetail };
 };
 

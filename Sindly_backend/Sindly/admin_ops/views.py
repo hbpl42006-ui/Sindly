@@ -27,6 +27,7 @@ from .serializers import (
     AdminMerchantCreateSerializer,
     AdminMerchantListSerializer,
     AdminMerchantProductSerializer,
+    AdminMerchantOnboardSerializer,
     AdminMerchantStaffCreateSerializer,
     AdminMerchantStaffSerializer,
     AdminMerchantStatusSerializer,
@@ -102,7 +103,7 @@ class AdminDashboardView(APIView):
         today_orders = orders_qs.filter(created_at__date=today)
         total_orders_today = today_orders.count()
         total_revenue_today = (
-            today_orders.exclude(status=Order.Status.CANCELLED).aggregate(
+            today_orders.exclude(status__in=[Order.Status.CANCELLED, Order.Status.PAYMENT_PENDING]).aggregate(
                 total=Sum("total_amount")
             )["total"]
             or Decimal("0.00")
@@ -128,12 +129,12 @@ class AdminDashboardView(APIView):
                 revenue_7d=Sum(
                     "orders__total_amount",
                     filter=Q(orders__created_at__gte=seven_days_ago)
-                    & ~Q(orders__status=Order.Status.CANCELLED),
+                    & ~Q(orders__status__in=[Order.Status.CANCELLED, Order.Status.PAYMENT_PENDING]),
                 ),
                 orders_7d=Count(
                     "orders",
                     filter=Q(orders__created_at__gte=seven_days_ago)
-                    & ~Q(orders__status=Order.Status.CANCELLED),
+                    & ~Q(orders__status__in=[Order.Status.CANCELLED, Order.Status.PAYMENT_PENDING]),
                 ),
             )
             .order_by("-revenue_7d", "-orders_7d")[:5]
@@ -173,7 +174,7 @@ class AdminMerchantListView(APIView):
                 total_orders=Count("orders", distinct=True),
                 total_revenue=Sum(
                     "orders__total_amount",
-                    filter=~Q(orders__status=Order.Status.CANCELLED),
+                    filter=~Q(orders__status__in=[Order.Status.CANCELLED, Order.Status.PAYMENT_PENDING]),
                 ),
             )
             .order_by("name")
@@ -229,6 +230,69 @@ class AdminMerchantListView(APIView):
         )
 
 
+class AdminMerchantOnboardView(APIView):
+    """
+    POST /api/v1/admin/merchants/create/
+
+    Merchant onboarding in one atomic call: creates the Merchant and its first
+    owner MerchantStaff login. The password is generated server-side, stored
+    only as a Django password hash, and returned ONCE in this response.
+    """
+
+    permission_classes = [IsPlatformAdmin]
+
+    def post(self, request):
+        serializer = AdminMerchantOnboardSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        name = d["name"].strip()
+        base_slug = slugify(name) or "merchant"
+        slug, idx = base_slug, 1
+        while Merchant.objects.filter(slug=slug).exists():
+            slug = f"{base_slug}-{idx}"
+            idx += 1
+        password = _generate_password()
+        parts = d["owner_name"].strip().split(" ", 1)
+
+        with transaction.atomic():
+            merchant = Merchant.objects.create(
+                name=name,
+                slug=slug,
+                description=d["description"].strip(),
+                address_line=d["address_line"].strip(),
+                zone=d["zone"],
+                status=Merchant.Status.ACTIVE,
+            )
+            user = User.objects.create(
+                username=d["owner_email"],
+                email=d["owner_email"],
+                first_name=parts[0],
+                last_name=parts[1] if len(parts) > 1 else "",
+            )
+            user.set_password(password)  # stored hashed only
+            user.save(update_fields=["password"])
+            staff = MerchantStaff.objects.create(
+                user=user, merchant=merchant, role=MerchantStaff.Role.OWNER, is_active=True
+            )
+            AdminActionLog.objects.create(
+                admin=request.user,
+                action_type="merchant_onboarded",
+                target_type="merchant",
+                target_id=merchant.id,
+                reason="Onboarded from admin panel.",
+                metadata={"name": merchant.name, "owner_email": d["owner_email"]},
+            )
+
+        return Response(
+            {
+                "merchant": AdminMerchantListSerializer(merchant).data,
+                "owner": AdminMerchantStaffSerializer(staff).data,
+                "generated_password": password,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
 class AdminMerchantDetailView(APIView):
     """GET /api/v1/admin/merchants/{id}/"""
 
@@ -241,7 +305,7 @@ class AdminMerchantDetailView(APIView):
                 total_orders=Count("orders", distinct=True),
                 total_revenue=Sum(
                     "orders__total_amount",
-                    filter=~Q(orders__status=Order.Status.CANCELLED),
+                    filter=~Q(orders__status__in=[Order.Status.CANCELLED, Order.Status.PAYMENT_PENDING]),
                 ),
             )
             .filter(pk=merchant_id)

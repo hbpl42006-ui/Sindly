@@ -176,6 +176,20 @@ export const deactivateCategory = (id: number) =>
 
 export const fetchZones = () => apiFetch<AdminZone[]>("/admin/zones/");
 
+export const onboardMerchant = (payload: {
+  name: string;
+  description?: string;
+  address_line?: string;
+  zone: number;
+  owner_email: string;
+  owner_name?: string;
+}) =>
+  apiFetch<{
+    merchant: AdminMerchant;
+    owner: { id: number; email: string; name: string };
+    generated_password: string;
+  }>("/admin/merchants/create/", { method: "POST", body: JSON.stringify(payload) });
+
 export const createMerchant = (payload: {
   name: string;
   address_line?: string;

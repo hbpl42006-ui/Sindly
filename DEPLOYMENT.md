@@ -183,3 +183,16 @@ See `Sindly_backend/Sindly/.env.example` (same names, with example values).
   (or restart/flush Redis) after such bulk edits. Trending search is TTL-only (2 min).
 * **Deploy update:** `git pull && pip install -r requirements.txt && manage.py migrate && collectstatic && systemctl restart sindly-daphne`.
 * **Smoke test:** `manage.py check --deploy`, `curl -i https://api.example.com/api/v1/health/`, request an OTP and confirm the SMS arrives.
+
+## Cashfree online payments
+
+1. Add to `/opt/sindly/sindly.env` (never commit): `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`,
+   `CASHFREE_ENVIRONMENT=SANDBOX` (`PRODUCTION` only after go-live), optional `CASHFREE_WEBHOOK_SECRET`.
+2. `python manage.py migrate` then `sudo systemctl restart sindly-daphne`.
+3. Cashfree dashboard > Developers > Webhooks: register
+   `https://api.sindly.store/api/v1/payments/cashfree/webhook/` with the Payment Success, Payment Failed and
+   Payment User Dropped events. Unsigned/invalid webhooks are rejected with 401.
+4. Reconciliation for abandoned payments: run `python manage.py expire_pending_payments` every ~5 minutes
+   (systemd timer, same pattern as `sindly-housekeeping.timer`, `OnUnitActiveSec=5min`). It cancels unpaid
+   orders older than `PAYMENT_PENDING_EXPIRY_MINUTES` (30) and releases their stock.
+5. Without credentials, Pay Online returns 503 `GATEWAY_NOT_CONFIGURED`; COD is unaffected.

@@ -99,7 +99,7 @@ class MerchantDashboardView(APIView):
         merchant = request.user.merchant_staff.merchant
         today = timezone.localdate()
 
-        orders_qs = Order.objects.filter(merchant=merchant).prefetch_related(
+        orders_qs = Order.objects.filter(merchant=merchant).visible_to_merchant().prefetch_related(
             "items", "status_history"
         )
         today_orders_count = orders_qs.filter(created_at__date=today).count()
@@ -150,6 +150,7 @@ class MerchantOrderViewSet(viewsets.ReadOnlyModelViewSet):
         merchant = self.request.user.merchant_staff.merchant
         qs = (
             Order.objects.filter(merchant=merchant)
+            .visible_to_merchant()
             .select_related("user__customer_profile")
             .prefetch_related("items", "status_history")
         )
@@ -171,7 +172,7 @@ class MerchantOrderStatusUpdateView(APIView):
 
     def patch(self, request, order_id):
         merchant = request.user.merchant_staff.merchant
-        order = Order.objects.filter(pk=order_id, merchant=merchant).first()
+        order = Order.objects.filter(pk=order_id, merchant=merchant).visible_to_merchant().first()
         if order is None:
             raise NotFound({"code": "ORDER_NOT_FOUND", "message": "Order not found."})
 

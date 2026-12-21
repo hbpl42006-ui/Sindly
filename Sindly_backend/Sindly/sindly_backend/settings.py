@@ -324,6 +324,23 @@ OTP_IP_RATE_WINDOW_SECONDS = int(os.environ.get("OTP_IP_RATE_WINDOW_SECONDS", "3
 
 REFERRAL_LINK_BASE = os.environ.get("REFERRAL_LINK_BASE", "https://sindly.app/invite")
 
+# Cashfree Payment Gateway. Switching SANDBOX -> PRODUCTION is an .env change only.
+CASHFREE_APP_ID = os.environ.get("CASHFREE_APP_ID", "")
+CASHFREE_SECRET_KEY = os.environ.get("CASHFREE_SECRET_KEY", "")
+CASHFREE_ENVIRONMENT = os.environ.get("CASHFREE_ENVIRONMENT", "SANDBOX").upper()  # SANDBOX | PRODUCTION
+# Webhook signing key. Cashfree signs webhooks with your PG secret key; set this
+# only if the dashboard shows a different webhook secret. Empty => CASHFREE_SECRET_KEY.
+CASHFREE_WEBHOOK_SECRET = os.environ.get("CASHFREE_WEBHOOK_SECRET", "")
+CASHFREE_API_VERSION = os.environ.get("CASHFREE_API_VERSION", "2023-08-01")
+CASHFREE_WEBHOOK_URL = os.environ.get(
+    "CASHFREE_WEBHOOK_URL", "https://api.sindly.store/api/v1/payments/cashfree/webhook/"
+)
+CASHFREE_RETURN_URL = os.environ.get(
+    "CASHFREE_RETURN_URL", "https://api.sindly.store/api/v1/payments/cashfree/return/?order_id={order_id}"
+)
+# Unpaid online orders older than this are reconciled and, if still unpaid, cancelled.
+PAYMENT_PENDING_EXPIRY_MINUTES = int(os.environ.get("PAYMENT_PENDING_EXPIRY_MINUTES", "30"))
+
 # SMS provider: "dev" (console, default) | "msg91" | "twilio" | dotted path.
 # A real provider with missing credentials falls back to "dev" with a warning.
 SMS_BACKEND = os.environ.get("SMS_BACKEND", "dev")

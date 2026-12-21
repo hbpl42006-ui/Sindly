@@ -63,6 +63,28 @@ class AdminMerchantCreateSerializer(serializers.Serializer):
     )
 
 
+class AdminMerchantOnboardSerializer(serializers.Serializer):
+    """Store details + first owner login, created together."""
+
+    name = serializers.CharField(max_length=180)
+    description = serializers.CharField(required=False, allow_blank=True, default="")
+    address_line = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    zone = serializers.PrimaryKeyRelatedField(queryset=ServiceZone.objects.filter(is_active=True))
+    owner_email = serializers.EmailField()
+    owner_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+
+    def validate_owner_email(self, value):
+        value = value.strip().lower()
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        if User.objects.filter(username__iexact=value).exists() or User.objects.filter(
+            email__iexact=value
+        ).exists():
+            raise serializers.ValidationError("An account with this email already exists.")
+        return value
+
+
 class AdminMerchantStaffCreateSerializer(serializers.Serializer):
     email = serializers.EmailField()
     name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")

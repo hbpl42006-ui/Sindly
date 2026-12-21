@@ -186,6 +186,7 @@ export interface Paginated<T> {
 }
 
 export type OrderStatus =
+  | "payment_pending"
   | "placed"
   | "confirmed"
   | "preparing"
@@ -194,7 +195,7 @@ export type OrderStatus =
   | "delivered"
   | "cancelled";
 
-export type PaymentMethod = "cod" | "online";
+export type PaymentMethod = "cod" | "online" | "cashfree";
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 
 export interface OrderItem {
@@ -267,6 +268,19 @@ export interface OrderDetail {
   payments: OrderPayment[];
   created_at: string;
   updated_at: string;
+}
+
+export interface OnlinePaymentSession {
+  gateway: "cashfree";
+  payment_session_id: string;
+  cashfree_order_id: string;
+  environment: "SANDBOX" | "PRODUCTION";
+}
+
+export interface PaymentStatusResponse {
+  order_status: OrderStatus;
+  payment_status: PaymentStatus;
+  is_final: boolean;
 }
 
 export interface CheckoutPayload {

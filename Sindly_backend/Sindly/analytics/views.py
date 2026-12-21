@@ -64,7 +64,7 @@ def _date_range(start_date, end_date):
 def _valid_orders(qs=None):
     """Orders that count towards revenue: everything except cancelled."""
     qs = Order.objects.all() if qs is None else qs
-    return qs.exclude(status=Order.Status.CANCELLED)
+    return qs.exclude(status__in=[Order.Status.CANCELLED, Order.Status.PAYMENT_PENDING])
 
 
 def _money(v):
@@ -131,7 +131,7 @@ class MerchantTopProductsView(APIView):
                 order__created_at__date__gte=start,
                 order__created_at__date__lte=end,
             )
-            .exclude(order__status=Order.Status.CANCELLED)
+            .exclude(order__status__in=[Order.Status.CANCELLED, Order.Status.PAYMENT_PENDING])
             .values("product_name_snapshot")
             .annotate(quantity_sold=Sum("quantity"), revenue=Sum("line_total"))
             .order_by(f"-{'quantity_sold' if sort == 'quantity' else 'revenue'}", "product_name_snapshot")[:20]
@@ -366,7 +366,7 @@ class AdminRetentionView(APIView):
         cohort = User.objects.filter(
             customer_profile__isnull=False, date_joined__gte=since
         ).annotate(
-            n_orders=Count("orders", filter=~Q(orders__status=Order.Status.CANCELLED))
+            n_orders=Count("orders", filter=~Q(orders__status__in=[Order.Status.CANCELLED, Order.Status.PAYMENT_PENDING]))
         )
         counts = list(cohort.values_list("n_orders", flat=True))
         signups = len(counts)

@@ -9,6 +9,7 @@ import { AccountScreen } from "../screens/AccountScreen";
 import { AddressFormScreen } from "../screens/AddressFormScreen";
 import { AddressListScreen } from "../screens/AddressListScreen";
 import { CartScreen } from "../screens/CartScreen";
+import { OnlinePaymentScreen } from "../screens/OnlinePaymentScreen";
 import { CheckoutScreen } from "../screens/CheckoutScreen";
 import { EditProfileScreen } from "../screens/EditProfileScreen";
 import { HomeScreen } from "../screens/HomeScreen";
@@ -105,6 +106,11 @@ function CartStackNavigator() {
         name="Checkout"
         component={CheckoutScreen}
         options={{ title: "Checkout" }}
+      />
+      <CartStack.Screen
+        name="OnlinePayment"
+        component={OnlinePaymentScreen}
+        options={{ title: "Pay Online", headerBackVisible: false, gestureEnabled: false }}
       />
       <CartStack.Screen
         name="OrderConfirmation"
