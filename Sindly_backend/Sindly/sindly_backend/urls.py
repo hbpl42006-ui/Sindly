@@ -12,6 +12,10 @@ from django.urls import include, path
 from .health import HealthCheckView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+admin.site.site_header = "Sindly Administration"
+admin.site.site_title = "Sindly Admin"
+admin.site.index_title = "Database & data management"
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/health/", HealthCheckView.as_view(), name="health"),
