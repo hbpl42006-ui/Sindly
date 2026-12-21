@@ -1,0 +1,217 @@
+import { Ionicons } from "@expo/vector-icons";
+import { NavigationContainer } from "@react-navigation/native";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import React from "react";
+import { Image, Text, View } from "react-native";
+import { CartBadgeIcon } from "../components/CartBadgeIcon";
+import { AccountScreen } from "../screens/AccountScreen";
+import { AddressFormScreen } from "../screens/AddressFormScreen";
+import { AddressListScreen } from "../screens/AddressListScreen";
+import { CartScreen } from "../screens/CartScreen";
+import { CheckoutScreen } from "../screens/CheckoutScreen";
+import { EditProfileScreen } from "../screens/EditProfileScreen";
+import { HomeScreen } from "../screens/HomeScreen";
+import { LoginScreen } from "../screens/LoginScreen";
+import { OrderConfirmationScreen } from "../screens/OrderConfirmationScreen";
+import { OrderDetailScreen } from "../screens/OrderDetailScreen";
+import { OrderHistoryScreen } from "../screens/OrderHistoryScreen";
+import { ProductDetailsScreen } from "../screens/ProductDetailsScreen";
+import { SearchScreen } from "../screens/SearchScreen";
+import { colors } from "../theme/colors";
+import {
+  AccountStackParamList,
+  CartStackParamList,
+  HomeStackParamList,
+  RootTabParamList,
+} from "./types";
+
+const HomeStack = createNativeStackNavigator<HomeStackParamList>();
+const CartStack = createNativeStackNavigator<CartStackParamList>();
+const AccountStack = createNativeStackNavigator<AccountStackParamList>();
+const Tab = createBottomTabNavigator<RootTabParamList>();
+
+const stackScreenOptions = {
+  headerStyle: { backgroundColor: colors.headerDark },
+  headerTintColor: "#FFFFFF",
+  headerTitleStyle: { fontWeight: "700" as const },
+  headerShadowVisible: false,
+};
+
+function HomeStackNavigator() {
+  return (
+    <HomeStack.Navigator screenOptions={stackScreenOptions}>
+      <HomeStack.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          title: "Sindly",
+          headerTitle: () => (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  backgroundColor: "#FFFFFF",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  overflow: "hidden",
+                }}
+              >
+                <Image
+                  source={require("../../assets/sindly-logo.png")}
+                  style={{ width: 28, height: 28 }}
+                  resizeMode="contain"
+                />
+              </View>
+              <Text
+                style={{
+                  color: "#FFFFFF",
+                  fontSize: 19,
+                  fontWeight: "800",
+                  letterSpacing: 0.3,
+                }}
+              >
+                Sindly
+              </Text>
+            </View>
+          ),
+        }}
+      />
+      <HomeStack.Screen
+        name="ProductDetails"
+        component={ProductDetailsScreen}
+        options={{ title: "Product" }}
+      />
+      <HomeStack.Screen
+        name="Search"
+        component={SearchScreen}
+        options={{ title: "Search" }}
+      />
+    </HomeStack.Navigator>
+  );
+}
+
+function CartStackNavigator() {
+  return (
+    <CartStack.Navigator screenOptions={stackScreenOptions}>
+      <CartStack.Screen
+        name="CartHome"
+        component={CartScreen}
+        options={{ title: "Cart" }}
+      />
+      <CartStack.Screen
+        name="Checkout"
+        component={CheckoutScreen}
+        options={{ title: "Checkout" }}
+      />
+      <CartStack.Screen
+        name="OrderConfirmation"
+        component={OrderConfirmationScreen}
+        options={{ title: "Order Placed", headerBackVisible: false }}
+      />
+    </CartStack.Navigator>
+  );
+}
+
+function AccountStackNavigator() {
+  return (
+    <AccountStack.Navigator screenOptions={stackScreenOptions}>
+      <AccountStack.Screen
+        name="AccountHome"
+        component={AccountScreen}
+        options={{ title: "Account" }}
+      />
+      <AccountStack.Screen
+        name="Login"
+        component={LoginScreen}
+        options={{ title: "Login" }}
+      />
+      <AccountStack.Screen
+        name="EditProfile"
+        component={EditProfileScreen}
+        options={{ title: "Edit Profile" }}
+      />
+      <AccountStack.Screen
+        name="Addresses"
+        component={AddressListScreen}
+        options={{ title: "Saved Addresses" }}
+      />
+      <AccountStack.Screen
+        name="AddressForm"
+        component={AddressFormScreen}
+        options={({ route }) => ({
+          title: route.params?.address ? "Edit Address" : "Add Address",
+        })}
+      />
+      <AccountStack.Screen
+        name="Orders"
+        component={OrderHistoryScreen}
+        options={{ title: "My Orders" }}
+      />
+      <AccountStack.Screen
+        name="OrderDetail"
+        component={OrderDetailScreen}
+        options={{ title: "Order Details" }}
+      />
+    </AccountStack.Navigator>
+  );
+}
+
+export function RootNavigator() {
+  return (
+    <NavigationContainer>
+      <Tab.Navigator
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: colors.primary,
+          tabBarInactiveTintColor: colors.muted,
+          tabBarStyle: {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
+          },
+        }}
+      >
+        <Tab.Screen
+          name="HomeTab"
+          component={HomeStackNavigator}
+          options={{
+            title: "Home",
+            tabBarIcon: ({ color, size, focused }) => (
+              <Ionicons
+                name={focused ? "home" : "home-outline"}
+                size={size}
+                color={color}
+              />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="CartTab"
+          component={CartStackNavigator}
+          options={{
+            title: "Cart",
+            tabBarIcon: ({ color, size, focused }) => (
+              <CartBadgeIcon color={color} size={size} focused={focused} />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="AccountTab"
+          component={AccountStackNavigator}
+          options={{
+            title: "Account",
+            tabBarIcon: ({ color, size, focused }) => (
+              <Ionicons
+                name={focused ? "person" : "person-outline"}
+                size={size}
+                color={color}
+              />
+            ),
+          }}
+        />
+      </Tab.Navigator>
+    </NavigationContainer>
+  );
+}

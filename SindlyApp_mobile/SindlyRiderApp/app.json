@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Sindly Rider",
+    "slug": "sindly-rider",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAFAFA",
+    "android": {
+      "package": "com.jstechnova.sindly.rider",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-location"
+    ]
+  }
+}

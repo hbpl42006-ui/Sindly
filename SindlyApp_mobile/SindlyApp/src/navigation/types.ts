@@ -1,0 +1,29 @@
+import { CustomerAddress, OrderDetail } from "../types";
+
+export type HomeStackParamList = {
+  Home: undefined;
+  ProductDetails: { productId: number };
+  Search: undefined;
+};
+
+export type CartStackParamList = {
+  CartHome: undefined;
+  Checkout: undefined;
+  OrderConfirmation: { order: OrderDetail };
+};
+
+export type AccountStackParamList = {
+  AccountHome: undefined;
+  Login: undefined;
+  EditProfile: undefined;
+  Addresses: undefined;
+  AddressForm: { address?: CustomerAddress };
+  Orders: undefined;
+  OrderDetail: { orderId: number };
+};
+
+export type RootTabParamList = {
+  HomeTab: undefined;
+  CartTab: undefined;
+  AccountTab: undefined;
+};
