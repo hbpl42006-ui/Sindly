@@ -31,6 +31,11 @@ module.exports = () => ({
     "web": {
         "favicon": "./assets/favicon.png"
     },
+    "extra": {
+      "eas": {
+        "projectId": "89a8aaa0-1d7f-4dfb-a280-ecec61ef7593"
+      }
+    },
     "plugins": [
         "expo-secure-store"
     ]
