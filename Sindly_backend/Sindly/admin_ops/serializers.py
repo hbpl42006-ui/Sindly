@@ -261,7 +261,8 @@ class AdminCategorySerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "slug", "product_count"]
 
     def get_product_count(self, obj) -> int:
-        return obj.products.count()
+        annotated = getattr(obj, "product_total", None)
+        return annotated if annotated is not None else obj.products.count()
 
     def _unique_slug(self, name, exclude_id=None):
         base = slugify(name) or "category"
@@ -305,7 +306,9 @@ class AdminZoneSerializer(serializers.ModelSerializer):
         ]
 
     def get_merchant_count(self, obj) -> int:
-        return obj.merchants.count()
+        annotated = getattr(obj, "merchant_total", None)
+        return annotated if annotated is not None else obj.merchants.count()
 
     def get_rider_count(self, obj) -> int:
-        return obj.riders.count()
+        annotated = getattr(obj, "rider_total", None)
+        return annotated if annotated is not None else obj.riders.count()

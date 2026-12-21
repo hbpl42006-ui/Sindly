@@ -128,6 +128,7 @@ class Merchant(TimeStampedModel):
 
     class Meta:
         ordering = ["name"]
+        indexes = [models.Index(fields=["status"], name="merchant_status_idx")]
 
     def __str__(self):
         return self.name

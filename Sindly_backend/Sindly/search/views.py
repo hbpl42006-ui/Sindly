@@ -8,6 +8,8 @@ from django.db.models import Count, Min, Q
 from django.utils import timezone
 from merchants.models import Merchant
 from merchants.serializers import MerchantSerializer
+from django.conf import settings
+from sindly_backend.cache_utils import cached
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
@@ -249,17 +251,19 @@ class TrendingSearchView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        seven_days_ago = timezone.now() - timedelta(days=7)
-        rows = (
-            SearchLog.objects.filter(searched_at__gte=seven_days_ago)
-            .values("normalized_query")
-            .annotate(count=Count("id"))
-            .order_by("-count", "normalized_query")[:10]
-        )
-        return Response(
-            {
+        # Derived data: short TTL only (no invalidation; a 2-minute lag is fine).
+        def compute():
+            seven_days_ago = timezone.now() - timedelta(days=7)
+            rows = (
+                SearchLog.objects.filter(searched_at__gte=seven_days_ago)
+                .values("normalized_query")
+                .annotate(count=Count("id"))
+                .order_by("-count", "normalized_query")[:10]
+            )
+            return {
                 "results": [
                     {"query": r["normalized_query"], "count": r["count"]} for r in rows
                 ]
             }
-        )
+
+        return Response(cached("trending", "top10", settings.CACHE_TTL_TRENDING, compute))

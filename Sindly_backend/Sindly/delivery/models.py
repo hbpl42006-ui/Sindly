@@ -88,6 +88,10 @@ class DeliveryAssignment(TimeStampedModel):
 
     class Meta:
         ordering = ["-assigned_at"]
+        indexes = [
+            models.Index(fields=["rider", "status"], name="assign_rider_status_idx"),
+            models.Index(fields=["delivered_at"], name="assign_delivered_idx"),
+        ]
 
     def __str__(self):
         return f"Assignment<{self.order.order_number} -> {self.rider.phone_number} ({self.status})>"

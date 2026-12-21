@@ -1,3 +1,4 @@
+from django.db.models import prefetch_related_objects
 from rest_framework import serializers
 
 from .models import Cart, CartItem
@@ -52,6 +53,11 @@ class CartItemSerializer(serializers.ModelSerializer):
 
 
 class CartSerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        # One batched fetch instead of variant/inventory queries per cart line.
+        prefetch_related_objects([instance], "items__variant__inventory", "items__variant__product")
+        return super().to_representation(instance)
+
     items = CartItemSerializer(many=True, read_only=True)
     merchant_id = serializers.IntegerField(source="merchant.id", read_only=True, default=None)
     merchant_name = serializers.CharField(

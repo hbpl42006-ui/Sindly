@@ -10,3 +10,6 @@ __pycache__/
 .expo/
 dist/
 *.log
+.env
+.env.*
+!.env.example

@@ -10,29 +10,48 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import logging
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+def env_bool(name: str, default: bool = False) -> bool:
+    return os.environ.get(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-x1w1*&t@n$hsxvot1a6n)kp+-xub4&wf43%-^&62hs+aneti*c",
-)
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() == "true"
+def env_list(name: str, default: str = "") -> list[str]:
+    return [v.strip() for v in os.environ.get(name, default).split(",") if v.strip()]
 
-# "*" is convenient for local development with a physical phone on LAN,
-# but MUST be replaced with real hostnames before production deployment.
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
+
+# True under `manage.py test` / pytest: swaps in test-friendly cache etc.
+TESTING = "test" in sys.argv[:2] or "pytest" in sys.modules
+
+# DJANGO_DEBUG defaults to true for local development. Production MUST set
+# DJANGO_DEBUG=false (see DEPLOYMENT.md); that switches on every hardening
+# block below and makes missing secrets a hard startup error.
+DEBUG = env_bool("DJANGO_DEBUG", True)
+
+_DEV_SECRET_KEY = "django-insecure-dev-only-key-never-use-in-production"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG=false.")
+    SECRET_KEY = _DEV_SECRET_KEY
+
+if DEBUG:
+    ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "*")
+else:
+    ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
+    if not ALLOWED_HOSTS:
+        raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must be set when DJANGO_DEBUG=false.")
 
 
 # Application definition
@@ -111,13 +130,56 @@ else:
         }
     }
 
+# Cache (also backs DRF throttling). Redis when REDIS_URL is set; otherwise
+# per-process memory. Tests use DummyCache so cached data never leaks between
+# tests (cache tests opt in with override_settings).
+CACHE_REDIS_URL = os.environ.get("CACHE_REDIS_URL", REDIS_URL or "")
+if TESTING:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}
+elif CACHE_REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "sindly_backend.cache_backend.ResilientRedisCache",
+            "LOCATION": CACHE_REDIS_URL,
+            "KEY_PREFIX": "sindly",
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "sindly-default",
+        }
+    }
+
+# TTLs (seconds) for cached read-mostly endpoints.
+CACHE_TTL_CATEGORIES = int(os.environ.get("CACHE_TTL_CATEGORIES", "300"))
+CACHE_TTL_TRENDING = int(os.environ.get("CACHE_TTL_TRENDING", "120"))
+CACHE_TTL_ANNOUNCEMENTS = int(os.environ.get("CACHE_TTL_ANNOUNCEMENTS", "60"))
+
 
 # Database
-# https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-# Local dev / tests use SQLite. Set DB_ENGINE=django.db.backends.postgresql
-# plus DB_NAME/DB_USER/DB_PASSWORD/DB_HOST/DB_PORT env vars for production.
+# Precedence: DATABASE_URL (postgres://user:pass@host:port/name) > DB_ENGINE=
+# django.db.backends.postgresql + DB_* vars > SQLite (local dev / tests).
 
-if os.environ.get("DB_ENGINE") == "django.db.backends.postgresql":
+
+def _database_from_url(url: str) -> dict:
+    parsed = urlparse(url)
+    if parsed.scheme not in ("postgres", "postgresql"):
+        raise ImproperlyConfigured("DATABASE_URL must be a postgres:// or postgresql:// URL.")
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": parsed.path.lstrip("/"),
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname or "localhost",
+        "PORT": str(parsed.port or 5432),
+    }
+
+
+if os.environ.get("DATABASE_URL"):
+    DATABASES = {"default": _database_from_url(os.environ["DATABASE_URL"])}
+elif os.environ.get("DB_ENGINE") == "django.db.backends.postgresql":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -135,6 +197,12 @@ else:
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
+
+if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+    # Persistent connections avoid a reconnect per request. If you run many
+    # workers, put PgBouncer in front instead (see DEPLOYMENT.md).
+    DATABASES["default"]["CONN_MAX_AGE"] = int(os.environ.get("DB_CONN_MAX_AGE", "60"))
+    DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 
 # Password validation
@@ -172,10 +240,30 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"  # `manage.py collectstatic` target (served by Nginx)
 
-# Media files (product/merchant images)
+# Media files (product/merchant images). Local disk by default; set
+# AWS_STORAGE_BUCKET_NAME (+ keys / endpoint) to use any S3-compatible bucket
+# such as OCI Object Storage. No bucket configured => local disk, as before.
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME", "")
+if AWS_STORAGE_BUCKET_NAME:
+    AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID", "")
+    AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY", "")
+    AWS_S3_ENDPOINT_URL = os.environ.get("AWS_S3_ENDPOINT_URL") or None  # OCI: compat endpoint
+    AWS_S3_REGION_NAME = os.environ.get("AWS_S3_REGION_NAME") or None
+    AWS_S3_ADDRESSING_STYLE = os.environ.get("AWS_S3_ADDRESSING_STYLE", "path")
+    AWS_S3_CUSTOM_DOMAIN = os.environ.get("AWS_S3_CUSTOM_DOMAIN") or None
+    AWS_QUERYSTRING_AUTH = env_bool("AWS_QUERYSTRING_AUTH", False)
+    AWS_DEFAULT_ACL = None
+    AWS_S3_FILE_OVERWRITE = False
+    STORAGES["default"] = {"BACKEND": "storages.backends.s3.S3Storage"}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -200,6 +288,11 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    # Per-view throttling is opt-in via throttle_classes / throttle_scope.
+    "DEFAULT_THROTTLE_RATES": {
+        "checkout": os.environ.get("THROTTLE_CHECKOUT", "20/min"),
+        "coupon_validate": os.environ.get("THROTTLE_COUPON_VALIDATE", "30/min"),
+    },
 }
 
 SIMPLE_JWT = {
@@ -207,14 +300,12 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
 }
 
-# CORS — permissive for local development with the React Native Metro
-# bundler / physical device on LAN. Tighten before production.
-CORS_ALLOW_ALL_ORIGINS = os.environ.get("DJANGO_DEBUG", "true").lower() == "true"
-CORS_ALLOWED_ORIGINS = [
-    origin
-    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
-    if origin
-]
+# CORS — wide open only in DEBUG when no origins are listed. In production
+# only the origins in CORS_ALLOWED_ORIGINS (admin panel / merchant portal
+# domains) are allowed. Native mobile apps are not subject to CORS.
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
+CORS_ALLOW_ALL_ORIGINS = DEBUG and not CORS_ALLOWED_ORIGINS
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
 # Guest cart identity header (see cart app) — never log this value.
 GUEST_ID_HEADER = "HTTP_X_GUEST_ID"
@@ -224,4 +315,89 @@ OTP_LENGTH = int(os.environ.get("SINDLY_OTP_LENGTH", "6"))
 OTP_EXPIRY_MINUTES = int(os.environ.get("SINDLY_OTP_EXPIRY_MINUTES", "5"))
 OTP_RESEND_COOLDOWN_SECONDS = int(os.environ.get("SINDLY_OTP_RESEND_COOLDOWN_SECONDS", "30"))
 OTP_MAX_ATTEMPTS = int(os.environ.get("SINDLY_OTP_MAX_ATTEMPTS", "5"))
-OTP_LOG_TO_CONSOLE = os.environ.get("SINDLY_OTP_LOG_TO_CONSOLE", "true" if DEBUG else "false").lower() == "true"
+OTP_LOG_TO_CONSOLE = env_bool("SINDLY_OTP_LOG_TO_CONSOLE", DEBUG)
+# OTP request throttling (per phone number, plus a coarse per-IP cap).
+OTP_REQUEST_RATE_LIMIT = int(os.environ.get("OTP_REQUEST_RATE_LIMIT", "3"))
+OTP_REQUEST_RATE_WINDOW_SECONDS = int(os.environ.get("OTP_REQUEST_RATE_WINDOW_SECONDS", "300"))
+OTP_IP_RATE_LIMIT = int(os.environ.get("OTP_IP_RATE_LIMIT", "30"))
+OTP_IP_RATE_WINDOW_SECONDS = int(os.environ.get("OTP_IP_RATE_WINDOW_SECONDS", "3600"))
+
+REFERRAL_LINK_BASE = os.environ.get("REFERRAL_LINK_BASE", "https://sindly.app/invite")
+
+# SMS provider: "dev" (console, default) | "msg91" | "twilio" | dotted path.
+# A real provider with missing credentials falls back to "dev" with a warning.
+SMS_BACKEND = os.environ.get("SMS_BACKEND", "dev")
+MSG91_AUTH_KEY = os.environ.get("MSG91_AUTH_KEY", "")
+MSG91_TEMPLATE_ID = os.environ.get("MSG91_TEMPLATE_ID", "")
+TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
+TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
+TWILIO_FROM_NUMBER = os.environ.get("TWILIO_FROM_NUMBER", "")
+
+
+# ---------------------------------------------------------------- Security
+# Everything below is active only when DJANGO_DEBUG=false.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # Nginx terminates TLS
+    SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/$"]  # load balancers probe over plain HTTP
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", True)
+    SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", False)
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+    SECURE_REFERRER_POLICY = "same-origin"
+
+# ----------------------------------------------------------------- Logging
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+LOG_FORMAT = os.environ.get("LOG_FORMAT", "plain" if DEBUG else "json")  # json | plain
+LOG_FILE = os.environ.get("LOG_FILE", "")  # optional rotating file in addition to stdout
+
+_log_handlers = ["console"]
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "json": {"()": "sindly_backend.logging_utils.JsonFormatter"},
+        "plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"},
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "stream": "ext://sys.stdout",
+            "formatter": LOG_FORMAT if LOG_FORMAT in ("json", "plain") else "json",
+        },
+    },
+    "root": {"handlers": _log_handlers, "level": LOG_LEVEL},
+    "loggers": {
+        "django.request": {"handlers": _log_handlers, "level": "WARNING", "propagate": False},
+    },
+}
+if LOG_FILE:
+    LOGGING["handlers"]["file"] = {
+        "class": "logging.handlers.RotatingFileHandler",
+        "filename": LOG_FILE,
+        "maxBytes": int(os.environ.get("LOG_FILE_MAX_BYTES", str(10 * 1024 * 1024))),
+        "backupCount": int(os.environ.get("LOG_FILE_BACKUPS", "5")),
+        "formatter": LOGGING["handlers"]["console"]["formatter"],
+    }
+    _log_handlers.append("file")
+
+# ------------------------------------------------------------ Error tracking
+# Optional: with SENTRY_DSN empty (default) nothing is initialised.
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
+if SENTRY_DSN and not TESTING:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            integrations=[DjangoIntegration()],
+            environment=os.environ.get("SENTRY_ENVIRONMENT", "development" if DEBUG else "production"),
+            traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0.0")),
+            send_default_pii=False,
+        )
+    except ImportError:
+        logging.getLogger(__name__).warning("SENTRY_DSN is set but sentry-sdk is not installed.")

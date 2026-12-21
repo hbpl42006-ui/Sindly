@@ -85,6 +85,12 @@ class Order(TimeStampedModel):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            # analytics / dashboards filter by merchant|user + date range
+            models.Index(fields=["merchant", "created_at"], name="order_merchant_created_idx"),
+            models.Index(fields=["user", "created_at"], name="order_user_created_idx"),
+            models.Index(fields=["created_at"], name="order_created_idx"),
+        ]
 
     def __str__(self):
         return f"{self.order_number} ({self.status})"

@@ -1,4 +1,7 @@
+from django.conf import settings
 from rest_framework import viewsets
+from rest_framework.response import Response
+from sindly_backend.cache_utils import cached, plain
 
 from .models import Category, Product
 from .serializers import (
@@ -13,6 +16,16 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
 
     serializer_class = CategorySerializer
     queryset = Category.objects.filter(is_active=True)
+
+    def list(self, request, *args, **kwargs):
+        # Read-mostly: cached per URL; invalidated by Category save/delete signals.
+        data = cached(
+            "categories",
+            request.get_full_path(),
+            settings.CACHE_TTL_CATEGORIES,
+            lambda: plain(super(CategoryViewSet, self).list(request, *args, **kwargs).data),
+        )
+        return Response(data)
 
 
 class ProductViewSet(viewsets.ReadOnlyModelViewSet):

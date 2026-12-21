@@ -5,6 +5,7 @@ from admin_ops.permissions import IsPlatformAdmin
 from delivery.models import DeliveryAssignment
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from sindly_backend.cache_utils import cached, plain
 from django.db import transaction
 from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Q, Sum
 from django.db.models.functions import ExtractHour, ExtractIsoWeekDay, TruncDate
@@ -16,6 +17,7 @@ from rest_framework import status, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import Announcement, Coupon, Referral
@@ -429,6 +431,8 @@ class CouponValidateView(APIView):
     """GET /api/v1/coupons/validate/?code=&cart_total=&merchant_id="""
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "coupon_validate"
 
     def get(self, request):
         try:
@@ -549,10 +553,6 @@ class ActiveAnnouncementsView(APIView):
     permission_classes = []  # public: banners are shown before login too
 
     def get(self, request):
-        now = timezone.now()
-        qs = Announcement.objects.filter(is_active=True, valid_from__lte=now).filter(
-            Q(valid_until__isnull=True) | Q(valid_until__gte=now)
-        )
         zone_id = request.query_params.get("zone_id")
         if zone_id is None and request.user.is_authenticated:
             addr = request.user.addresses.exclude(zone__isnull=True).first()
@@ -560,12 +560,22 @@ class ActiveAnnouncementsView(APIView):
         zone_q = Q(target_audience=Announcement.Audience.ALL)
         if zone_id:
             try:
-                zone_q |= Q(
-                    target_audience=Announcement.Audience.SPECIFIC_ZONE, zone_id=int(zone_id)
-                )
+                zone_id = int(zone_id)
             except ValueError:
                 raise ValidationError({"code": "INVALID_ZONE", "message": "zone_id must be an integer."})
-        return Response(AnnouncementSerializer(qs.filter(zone_q), many=True).data)
+            zone_q |= Q(target_audience=Announcement.Audience.SPECIFIC_ZONE, zone_id=zone_id)
+
+        def compute():
+            now = timezone.now()
+            qs = Announcement.objects.filter(is_active=True, valid_from__lte=now).filter(
+                Q(valid_until__isnull=True) | Q(valid_until__gte=now)
+            )
+            return plain(AnnouncementSerializer(qs.filter(zone_q).select_related("zone"), many=True).data)
+
+        data = cached(
+            "announcements", f"zone:{zone_id or 'all'}", settings.CACHE_TTL_ANNOUNCEMENTS, compute
+        )
+        return Response(data)
 
 
 class AdminAnnouncementViewSet(viewsets.ModelViewSet):

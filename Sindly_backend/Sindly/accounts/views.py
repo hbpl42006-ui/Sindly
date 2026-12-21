@@ -12,7 +12,7 @@ from django.utils import timezone
 from merchants.models import ServiceZone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -26,6 +26,8 @@ from .serializers import (
     ServiceZoneSummarySerializer,
     UserProfileSerializer,
 )
+from .sms import SMSDeliveryError, get_sms_backend
+from .throttles import OTPIPThrottle, OTPPhoneThrottle
 from .utils import normalize_pincode
 
 logger = logging.getLogger(__name__)
@@ -63,6 +65,19 @@ class OTPRequestView(APIView):
     """
 
     permission_classes = [AllowAny]
+    throttle_classes = [OTPPhoneThrottle, OTPIPThrottle]
+
+    def throttled(self, request, wait):
+        retry_after = int(wait or 0) + 1
+        exc = APIException(
+            {
+                "code": "OTP_RATE_LIMITED",
+                "message": f"Too many OTP requests. Please try again in {retry_after}s.",
+            }
+        )
+        exc.status_code = status.HTTP_429_TOO_MANY_REQUESTS
+        exc.wait = wait  # DRF turns this into a Retry-After header
+        raise exc
 
     def post(self, request):
         serializer = OTPRequestSerializer(data=request.data)
@@ -102,10 +117,16 @@ class OTPRequestView(APIView):
                 max_attempts=max_attempts,
             )
 
-        if getattr(settings, "OTP_LOG_TO_CONSOLE", False):
-            print(
-                f"[SINDLY DEV OTP] phone={phone_number} code={code} expires_in={expiry_minutes}m",
-                flush=True,
+        try:
+            get_sms_backend().send_otp(phone_number, code, expiry_minutes)
+        except SMSDeliveryError:
+            logger.exception("OTP SMS delivery failed for phone ending in %s", phone_number[-4:])
+            return Response(
+                {
+                    "code": "SMS_SEND_FAILED",
+                    "message": "We couldn't send the OTP right now. Please try again shortly.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         logger.info("OTP issued for phone ending in %s", phone_number[-4:])
 

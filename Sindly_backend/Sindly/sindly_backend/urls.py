@@ -9,10 +9,12 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
+from .health import HealthCheckView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/v1/health/", HealthCheckView.as_view(), name="health"),
     path("api/v1/", include("accounts.urls")),
     path("api/v1/", include("merchants.urls")),
     path("api/v1/", include("catalog.urls")),

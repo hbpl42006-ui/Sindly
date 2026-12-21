@@ -512,7 +512,10 @@ class AdminCategoryViewSet(viewsets.ModelViewSet):
     serializer_class = AdminCategorySerializer
     permission_classes = [IsPlatformAdmin]
     pagination_class = None
-    queryset = Category.objects.all().order_by("sort_order", "name")
+    queryset = (
+        Category.objects.annotate(product_total=Count("products", distinct=True))
+        .order_by("sort_order", "name")
+    )
 
     def destroy(self, request, *args, **kwargs):
         category = self.get_object()
@@ -535,5 +538,8 @@ class AdminZoneListView(APIView):
     permission_classes = [IsPlatformAdmin]
 
     def get(self, request):
-        zones = ServiceZone.objects.all().order_by("name")
+        zones = ServiceZone.objects.annotate(
+            merchant_total=Count("merchants", distinct=True),
+            rider_total=Count("riders", distinct=True),
+        ).order_by("name")
         return Response(AdminZoneSerializer(zones, many=True).data)

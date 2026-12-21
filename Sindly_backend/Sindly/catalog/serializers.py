@@ -60,10 +60,9 @@ class ProductListSerializer(serializers.ModelSerializer):
         ]
 
     def get_starting_price(self, obj):
-        variant = (
-            obj.variants.filter(is_active=True).order_by("price").first()
-        )
-        return variant.price if variant else None
+        # Uses the view's prefetched variants (no per-product query).
+        prices = [v.price for v in obj.variants.all() if v.is_active]
+        return min(prices) if prices else None
 
 
 class ProductDetailSerializer(serializers.ModelSerializer):
