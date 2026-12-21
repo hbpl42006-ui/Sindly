@@ -305,6 +305,12 @@ SIMPLE_JWT = {
 # domains) are allowed. Native mobile apps are not subject to CORS.
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
 CORS_ALLOW_ALL_ORIGINS = DEBUG and not CORS_ALLOWED_ORIGINS
+# The customer website (browser) identifies guest carts with the X-Guest-Id header and
+# must be able to read it back from responses.
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = (*default_headers, "x-guest-id")
+CORS_EXPOSE_HEADERS = ["x-guest-id"]
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
 # Guest cart identity header (see cart app) — never log this value.
