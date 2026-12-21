@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import React from "react";
 import {
@@ -12,12 +13,12 @@ import { colors, radius, shadow, spacing, typography } from "../theme/colors";
 
 type Props = NativeStackScreenProps<CartStackParamList, "OrderConfirmation">;
 
-const QUICK_STEPS = [
-  { key: "placed", label: "Placed", icon: "📝" },
-  { key: "confirmed", label: "Confirmed", icon: "✅" },
-  { key: "preparing", label: "Preparing", icon: "📦" },
-  { key: "out_for_delivery", label: "On the way", icon: "🛵" },
-  { key: "delivered", label: "Delivered", icon: "🎉" },
+const QUICK_STEPS: { key: string; label: string; icon: React.ComponentProps<typeof Ionicons>["name"] }[] = [
+  { key: "placed", label: "Placed", icon: "document-text" },
+  { key: "confirmed", label: "Confirmed", icon: "checkmark-done" },
+  { key: "preparing", label: "Preparing", icon: "cube" },
+  { key: "out_for_delivery", label: "On the way", icon: "bicycle" },
+  { key: "delivered", label: "Delivered", icon: "gift" },
 ];
 
 export function OrderConfirmationScreen({ route, navigation }: Props) {
@@ -42,9 +43,9 @@ export function OrderConfirmationScreen({ route, navigation }: Props) {
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.heroBanner}>
         <View style={styles.checkCircle}>
-          <Text style={styles.emoji}>🎉</Text>
+          <Ionicons name="checkmark" size={44} color={colors.white} />
         </View>
-        <Text style={styles.title}>Order Placed!</Text>
+        <Text style={styles.title}>Order placed!</Text>
         <Text style={styles.subtitle}>
           Thank you for ordering from {order.merchant_name_snapshot}.
         </Text>
@@ -62,7 +63,7 @@ export function OrderConfirmationScreen({ route, navigation }: Props) {
             return (
               <View key={s.key} style={styles.stepItem}>
                 <View style={[styles.stepDot, active && styles.stepDotActive]}>
-                  <Text style={styles.stepIcon}>{s.icon}</Text>
+                  <Ionicons name={s.icon} size={16} color={active ? colors.white : colors.muted} />
                 </View>
                 <Text
                   style={[styles.stepLabel, active && styles.stepLabelActive]}
@@ -85,7 +86,7 @@ export function OrderConfirmationScreen({ route, navigation }: Props) {
         <View style={styles.row}>
           <Text style={styles.label}>Payment</Text>
           <Text style={styles.value}>
-            {order.payment_method === "cod" ? "Cash on Delivery" : "Online"}
+            {order.payment_method === "cod" ? "Cash on Delivery" : "Paid online"}
           </Text>
         </View>
         <View style={styles.divider} />
@@ -121,124 +122,77 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     justifyContent: "center",
   },
-  heroBanner: {
-    backgroundColor: colors.headerDark,
-    borderRadius: radius.xl,
-    padding: spacing.xl,
-    alignItems: "center",
-    marginBottom: spacing.md,
-    ...shadow.card,
-  },
+  heroBanner: { alignItems: "center", paddingVertical: spacing.xl, marginBottom: spacing.md },
   checkCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.headerMid,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: colors.success,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: spacing.sm,
+    marginBottom: spacing.lg,
+    borderWidth: 8,
+    borderColor: colors.successSoft,
   },
-  emoji: { fontSize: 36 },
-  title: { ...typography.h1, color: "#FFFFFF" },
-  subtitle: {
-    ...typography.body,
-    color: "#E8D7CE",
-    textAlign: "center",
-    marginTop: spacing.xs,
-  },
+  title: { ...typography.display, color: colors.ink },
+  subtitle: { ...typography.body, color: colors.inkSoft, textAlign: "center", marginTop: spacing.xs },
   orderIdPill: {
     marginTop: spacing.md,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: spacing.md,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: radius.pill,
   },
-  orderIdText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 12,
-  },
+  orderIdText: { color: colors.primaryDark, fontWeight: "700", fontSize: 12 },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.card,
     padding: spacing.lg,
     marginBottom: spacing.md,
     ...shadow.card,
   },
-  sectionTitle: {
-    ...typography.h3,
-    color: colors.ink,
-    marginBottom: spacing.sm,
-  },
-  stepperRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: spacing.xs,
-  },
-  stepItem: {
-    alignItems: "center",
-    flex: 1,
-  },
+  sectionTitle: { ...typography.h3, color: colors.ink, marginBottom: spacing.sm },
+  stepperRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: spacing.xs },
+  stepItem: { alignItems: "center", flex: 1 },
   stepDot: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.creamDeep,
+    backgroundColor: colors.background,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
     borderColor: colors.border,
   },
-  stepDotActive: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
-  },
-  stepIcon: { fontSize: 16 },
-  stepLabel: {
-    fontSize: 10,
-    color: colors.muted,
-    marginTop: 4,
-    fontWeight: "600",
-  },
-  stepLabelActive: {
-    color: colors.primaryDark,
-    fontWeight: "700",
-  },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 5,
-  },
+  stepDotActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  stepLabel: { fontSize: 10, color: colors.muted, marginTop: 4, fontWeight: "600" },
+  stepLabelActive: { color: colors.primaryDark, fontWeight: "700" },
+  row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 5 },
   label: { ...typography.body, color: colors.inkSoft },
   value: { ...typography.bodyBold, color: colors.ink },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.xs,
-  },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
   totalLabel: { ...typography.h3, color: colors.ink },
   totalValue: { ...typography.h2, color: colors.primary },
   primaryButton: {
     width: "100%",
+    minHeight: 52,
     backgroundColor: colors.primary,
-    paddingVertical: spacing.md + 2,
-    borderRadius: radius.pill,
+    borderRadius: radius.card,
     alignItems: "center",
+    justifyContent: "center",
     marginTop: spacing.xs,
   },
-  primaryButtonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },
+  primaryButtonText: { ...typography.h3, color: colors.white },
   secondaryButton: {
     width: "100%",
+    minHeight: 52,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
-    paddingVertical: spacing.md,
-    borderRadius: radius.pill,
+    borderRadius: radius.card,
     alignItems: "center",
+    justifyContent: "center",
     marginTop: spacing.sm,
   },
-  secondaryButtonText: { color: colors.ink, fontWeight: "700", fontSize: 15 },
+  secondaryButtonText: { ...typography.h3, color: colors.ink },
 });

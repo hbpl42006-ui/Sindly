@@ -1,6 +1,7 @@
+import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import React, { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, LayoutAnimation, ScrollView, StyleSheet, Text, View } from "react-native";
 import { extractApiError } from "../api/errors";
 import { fetchOrderDetail } from "../api/orders";
 import { subscribeToOrder } from "../api/realtimeClient";
@@ -19,6 +20,30 @@ const ORDER_STEPS: { status: OrderStatus; label: string; icon: string }[] = [
   { status: "out_for_delivery", label: "Out for Delivery", icon: "🛵" },
   { status: "delivered", label: "Delivered", icon: "🎉" },
 ];
+
+/** Pulsing ring around the current step. */
+function PulseRing() {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(v, { toValue: 1, duration: 1400, useNativeDriver: true })
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.pulse,
+        {
+          opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }),
+          transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }],
+        },
+      ]}
+    />
+  );
+}
 
 export function OrderDetailScreen({ route }: Props) {
   const { orderId } = route.params;
@@ -47,6 +72,7 @@ export function OrderDetailScreen({ route }: Props) {
   useEffect(() => {
     const unsubscribe = subscribeToOrder(orderId, (msg) => {
       if (msg.type === "order_status_update") {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setOrder((prev) => {
           if (!prev) return prev;
           const nextStatus = msg.status as OrderStatus;
@@ -92,50 +118,89 @@ export function OrderDetailScreen({ route }: Props) {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      {/* Dark warm header banner with route concept */}
+      {/* Header card with Store -> Rider -> You route */}
       <View style={styles.heroCard}>
-        <Text style={styles.orderNumber}>{order.order_number}</Text>
-        <Text style={styles.merchant}>{order.merchant_name_snapshot}</Text>
-        <View style={styles.statusPill}>
-          <Text style={styles.statusPillText}>
-            {order.status.replace(/_/g, " ").toUpperCase()}
-          </Text>
+        <View style={styles.heroTop}>
+          <View style={styles.flex}>
+            <Text style={styles.orderNumber}>{order.order_number}</Text>
+            <Text style={styles.merchant}>{order.merchant_name_snapshot}</Text>
+          </View>
+          <View
+            style={[
+              styles.statusPill,
+              isCancelled && { backgroundColor: colors.dangerSoft },
+              order.status === "delivered" && { backgroundColor: colors.successSoft },
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusPillText,
+                isCancelled && { color: colors.danger },
+                order.status === "delivered" && { color: colors.success },
+              ]}
+            >
+              {order.status === "payment_pending"
+                ? "AWAITING PAYMENT"
+                : order.status.replace(/_/g, " ").toUpperCase()}
+            </Text>
+          </View>
         </View>
 
-        {/* Simple route visual: Store -> Rider -> Customer */}
         <View style={styles.routeBar}>
           <View style={styles.routePoint}>
-            <Text style={styles.routeEmoji}>🏪</Text>
+            <View style={[styles.routeIcon, styles.routeIconOn]}>
+              <Ionicons name="storefront" size={18} color={colors.white} />
+            </View>
             <Text style={styles.routeLabel}>Store</Text>
           </View>
-          <View style={styles.routeLine} />
+          <View style={[styles.routeLine, currentStepIndex >= 2 && styles.routeLineOn]} />
           <View style={styles.routePoint}>
-            <Text style={styles.routeEmoji}>🛵</Text>
+            <View style={[styles.routeIcon, order.status === "out_for_delivery" && styles.routeIconOn]}>
+              <Ionicons
+                name="bicycle"
+                size={18}
+                color={order.status === "out_for_delivery" ? colors.white : colors.muted}
+              />
+            </View>
             <Text style={styles.routeLabel}>
               {order.status === "out_for_delivery" ? "On the way" : "Rider"}
             </Text>
           </View>
-          <View style={styles.routeLine} />
+          <View style={[styles.routeLine, order.status === "delivered" && styles.routeLineOn]} />
           <View style={styles.routePoint}>
-            <Text style={styles.routeEmoji}>🏠</Text>
+            <View style={[styles.routeIcon, order.status === "delivered" && styles.routeIconOn]}>
+              <Ionicons
+                name="home"
+                size={18}
+                color={order.status === "delivered" ? colors.white : colors.muted}
+              />
+            </View>
             <Text style={styles.routeLabel}>You</Text>
           </View>
         </View>
-        {liveCoords && (
-          <Text style={{ color: "#FFD2B8", fontSize: 11, marginTop: 8, textAlign: "center" }}>
-            Live rider location: {liveCoords.lat.toFixed(4)}, {liveCoords.lng.toFixed(4)}
-          </Text>
-        )}
       </View>
+
+      {liveCoords && (
+        <View style={styles.riderCard}>
+          <View style={styles.riderIcon}>
+            <Ionicons name="navigate" size={20} color={colors.primary} />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.bodyBold}>Rider location (live)</Text>
+            <Text style={styles.meta}>
+              {liveCoords.lat.toFixed(4)}, {liveCoords.lng.toFixed(4)}
+            </Text>
+          </View>
+        </View>
+      )}
 
       {/* Vertical Progress Stepper */}
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Order Tracking</Text>
         {isCancelled ? (
           <View style={styles.cancelledBox}>
-            <Text style={styles.cancelledText}>
-              ❌ This order was cancelled.
-            </Text>
+            <Ionicons name="close-circle" size={20} color={colors.danger} />
+            <Text style={styles.cancelledText}>This order was cancelled.</Text>
           </View>
         ) : (
           ORDER_STEPS.map((step, index) => {
@@ -147,21 +212,21 @@ export function OrderDetailScreen({ route }: Props) {
             return (
               <View key={step.status} style={styles.stepRow}>
                 <View style={styles.stepIndicatorCol}>
-                  <View
-                    style={[
-                      styles.stepCircle,
-                      completed && styles.stepCircleDone,
-                      isCurrent && styles.stepCircleCurrent,
-                    ]}
-                  >
-                    <Text
+                  <View style={styles.dotWrap}>
+                    {isCurrent && order.status !== "delivered" && <PulseRing />}
+                    <View
                       style={[
-                        styles.stepEmoji,
-                        completed && styles.stepCheckDone,
+                        styles.stepCircle,
+                        completed && !isCurrent && styles.stepCircleDone,
+                        isCurrent && styles.stepCircleCurrent,
+                        isCurrent && order.status === "delivered" && styles.stepCircleDone,
                       ]}
                     >
-                      {completed ? "✓" : ""}
-                    </Text>
+                      {completed && (!isCurrent || order.status === "delivered") && (
+                        <Ionicons name="checkmark" size={16} color={colors.white} />
+                      )}
+                      {isCurrent && order.status !== "delivered" && <View style={styles.currentCore} />}
+                    </View>
                   </View>
                   {!isLast && (
                     <View
@@ -199,9 +264,10 @@ export function OrderDetailScreen({ route }: Props) {
       {/* Delivery Address */}
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Delivery Address</Text>
-        <Text style={styles.bodyBold}>
-          📍 {order.address_label_snapshot.toUpperCase()}
-        </Text>
+        <View style={styles.addrRow}>
+          <Ionicons name="location" size={16} color={colors.primary} />
+          <Text style={styles.bodyBold}>{order.address_label_snapshot.toUpperCase()}</Text>
+        </View>
         <Text style={styles.body}>{order.address_line_snapshot}</Text>
         {order.landmark_snapshot ? (
           <Text style={styles.meta}>Near {order.landmark_snapshot}</Text>
@@ -268,46 +334,67 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   heroCard: {
-    backgroundColor: colors.headerDark,
+    backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    padding: spacing.xl,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    ...shadow.raised,
+  },
+  heroTop: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
+  orderNumber: { ...typography.caption, color: colors.muted },
+  merchant: { ...typography.h2, color: colors.ink, marginTop: 2 },
+  statusPill: {
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+  },
+  statusPillText: { color: colors.primaryDark, fontSize: 11, fontWeight: "800" },
+  routeBar: { flexDirection: "row", alignItems: "center", marginTop: spacing.lg },
+  routePoint: { alignItems: "center", width: 56 },
+  routeIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  routeIconOn: { backgroundColor: colors.primary },
+  routeLabel: { ...typography.captionBold, color: colors.inkSoft, marginTop: 4 },
+  routeLine: { flex: 1, height: 3, borderRadius: 2, backgroundColor: colors.border, marginBottom: 18 },
+  routeLineOn: { backgroundColor: colors.primary },
+  riderCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    padding: spacing.md,
     marginBottom: spacing.md,
     ...shadow.card,
   },
-  orderNumber: { ...typography.caption, color: "#E8D7CE" },
-  merchant: { ...typography.h2, color: "#FFFFFF", marginTop: 2 },
-  statusPill: {
-    alignSelf: "flex-start",
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    marginTop: spacing.sm,
-  },
-  statusPillText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
-  routeBar: {
-    flexDirection: "row",
+  riderIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primarySoft,
     alignItems: "center",
-    marginTop: spacing.lg,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.headerMid,
+    justifyContent: "center",
   },
-  routePoint: { alignItems: "center" },
-  routeEmoji: { fontSize: 20 },
-  routeLabel: { fontSize: 10, color: "#E8D7CE", marginTop: 2, fontWeight: "600" },
-  routeLine: {
-    flex: 1,
-    height: 2,
-    backgroundColor: colors.primaryLight,
-    marginHorizontal: spacing.sm,
-    opacity: 0.7,
+  addrRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  dotWrap: { width: 34, height: 34, alignItems: "center", justifyContent: "center" },
+  pulse: {
+    position: "absolute",
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.primary,
   },
+  currentCore: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.card,
     padding: spacing.lg,
     marginBottom: spacing.md,
     ...shadow.card,
@@ -318,6 +405,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   cancelledBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
     backgroundColor: colors.dangerSoft,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -326,33 +416,25 @@ const styles = StyleSheet.create({
   stepRow: { flexDirection: "row", alignItems: "flex-start" },
   stepIndicatorCol: { alignItems: "center", marginRight: spacing.md },
   stepCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.background,
-    borderWidth: 1.5,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 2,
     borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  stepCircleDone: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  stepCircleCurrent: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primaryDark,
-  },
+  stepCircleDone: { backgroundColor: colors.success, borderColor: colors.success },
+  stepCircleCurrent: { backgroundColor: colors.surface, borderColor: colors.primary },
   stepEmoji: { fontSize: 14, color: "transparent", fontWeight: "800" },
-  stepCheckDone: { color: "#FFFFFF" },
+  stepCheckDone: { color: colors.white },
   stepLine: {
     width: 2,
     height: 24,
     backgroundColor: colors.border,
   },
-  stepLineDone: {
-    backgroundColor: colors.primary,
-  },
+  stepLineDone: { backgroundColor: colors.success },
   stepContent: { flex: 1, paddingTop: 4, paddingBottom: spacing.md },
   stepTitle: { ...typography.bodyBold, color: colors.muted },
   stepTitleDone: { color: colors.ink },

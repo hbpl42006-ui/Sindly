@@ -191,7 +191,7 @@ export function LoginScreen({ navigation }: Props) {
                 disabled={submitting}
               >
                 {submitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                  <ActivityIndicator color={colors.white} />
                 ) : (
                   <Text style={styles.buttonText}>Send OTP</Text>
                 )}
@@ -229,7 +229,7 @@ export function LoginScreen({ navigation }: Props) {
                 disabled={submitting}
               >
                 {submitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                  <ActivityIndicator color={colors.white} />
                 ) : (
                   <Text style={styles.buttonText}>Verify & Continue</Text>
                 )}
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   buttonText: {
-    color: "#FFFFFF",
+    color: colors.white,
     fontWeight: "700",
     fontSize: 15,
   },

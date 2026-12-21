@@ -1,4 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
+import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import React, { useCallback, useState } from "react";
 import {
@@ -17,7 +18,7 @@ import { LoadingView } from "../components/StateView";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { AccountStackParamList } from "../navigation/types";
-import { colors, radius, spacing, typography } from "../theme/colors";
+import { colors, radius, shadow, spacing, typography } from "../theme/colors";
 import { CustomerAddress } from "../types";
 
 type Props = NativeStackScreenProps<AccountStackParamList, "AccountHome">;
@@ -86,7 +87,7 @@ export function AccountScreen({ navigation }: Props) {
     return (
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.heroCard}>
-          <Text style={styles.heroEmoji}>👋</Text>
+          <View style={styles.heroIcon}><Ionicons name="person" size={32} color={colors.primary} /></View>
           <Text style={styles.heroTitle}>Welcome to Sindly</Text>
           <Text style={styles.heroSubtitle}>
             Sign in with your phone number to save delivery addresses, sync your
@@ -120,11 +121,11 @@ export function AccountScreen({ navigation }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.profileCard}>
-        <InitialsAvatar name={displayName} size={56} />
+        <InitialsAvatar name={displayName} size={64} round />
         <View style={styles.profileMeta}>
           <Text style={styles.displayName}>{displayName}</Text>
           <Text style={styles.phoneText}>
-            {user.phone_number} {user.phone_verified ? "· Verified" : ""}
+            {user.phone_number}{user.phone_verified ? "  ·  Verified" : ""}
           </Text>
           {user.email ? (
             <Text style={styles.emailText}>{user.email}</Text>
@@ -139,13 +140,13 @@ export function AccountScreen({ navigation }: Props) {
         onPress={() => navigation.navigate("EditProfile")}
       >
         <View style={styles.menuLeft}>
-          <Text style={styles.menuIcon}>✏️</Text>
+          <View style={[styles.menuIconWrap, { backgroundColor: "#EAF1FF" }]}><Ionicons name="create-outline" size={20} color="#4C6EF5" /></View>
           <View>
             <Text style={styles.menuTitle}>Edit Profile</Text>
             <Text style={styles.menuSubtitle}>Name and email address</Text>
           </View>
         </View>
-        <Text style={styles.chevron}>›</Text>
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -153,13 +154,13 @@ export function AccountScreen({ navigation }: Props) {
         onPress={() => navigation.navigate("Orders")}
       >
         <View style={styles.menuLeft}>
-          <Text style={styles.menuIcon}>📦</Text>
+          <View style={[styles.menuIconWrap, { backgroundColor: "#FFF0E6" }]}><Ionicons name="receipt-outline" size={20} color="#E85A00" /></View>
           <View>
             <Text style={styles.menuTitle}>My Orders</Text>
             <Text style={styles.menuSubtitle}>View order history & status</Text>
           </View>
         </View>
-        <Text style={styles.chevron}>›</Text>
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -167,7 +168,7 @@ export function AccountScreen({ navigation }: Props) {
         onPress={() => navigation.navigate("Addresses")}
       >
         <View style={styles.menuLeft}>
-          <Text style={styles.menuIcon}>📍</Text>
+          <View style={[styles.menuIconWrap, { backgroundColor: "#E6F6EF" }]}><Ionicons name="location-outline" size={20} color="#1BA672" /></View>
           <View style={styles.menuTextWrap}>
             <Text style={styles.menuTitle}>
               Saved Addresses{addressCount > 0 ? ` (${addressCount})` : ""}
@@ -179,13 +180,13 @@ export function AccountScreen({ navigation }: Props) {
             </Text>
           </View>
         </View>
-        <Text style={styles.chevron}>›</Text>
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
       </TouchableOpacity>
 
       {referral && (
         <View style={styles.menuCard}>
           <View style={styles.menuLeft}>
-            <Text style={styles.menuIcon}>🎁</Text>
+            <View style={[styles.menuIconWrap, { backgroundColor: "#FCEBF3" }]}><Ionicons name="gift-outline" size={20} color="#D6336C" /></View>
             <View style={styles.menuTextWrap}>
               <Text style={styles.menuTitle}>Refer & Earn</Text>
               <Text style={styles.menuSubtitle}>
@@ -197,12 +198,13 @@ export function AccountScreen({ navigation }: Props) {
             </View>
           </View>
           <TouchableOpacity onPress={handleShareReferral}>
-            <Text style={styles.shareText}>Share</Text>
+            <View style={styles.sharePill}><Text style={styles.shareText}>Share</Text></View>
           </TouchableOpacity>
         </View>
       )}
 
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+        <Ionicons name="log-out-outline" size={20} color={colors.danger} />
         <Text style={styles.logoutText}>Log out</Text>
       </TouchableOpacity>
     </ScrollView>
@@ -210,7 +212,10 @@ export function AccountScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  shareText: { color: colors.primary, fontWeight: "700", fontSize: 15 },
+  shareText: { color: colors.primary, fontWeight: "700", fontSize: 13 },
+  sharePill: { backgroundColor: colors.primarySoft, paddingHorizontal: spacing.md, minHeight: 36, justifyContent: "center", borderRadius: radius.pill },
+  menuIconWrap: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
+  heroIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center", marginBottom: spacing.md },
   container: {
     padding: spacing.lg,
     backgroundColor: colors.background,
@@ -218,11 +223,10 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.card,
     padding: spacing.xl,
     alignItems: "center",
+    ...shadow.card,
   },
   heroEmoji: {
     fontSize: 40,
@@ -244,22 +248,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.xl,
-    borderRadius: radius.md,
+    borderRadius: radius.button,
+    minHeight: 50,
+    justifyContent: "center",
     width: "100%",
     alignItems: "center",
   },
   primaryButtonText: {
-    color: "#FFFFFF",
+    color: colors.white,
     fontWeight: "700",
     fontSize: 15,
   },
   infoCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.card,
     padding: spacing.lg,
     marginTop: spacing.md,
+    ...shadow.card,
   },
   infoLabel: {
     ...typography.caption,
@@ -282,12 +287,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.card,
     padding: spacing.lg,
     gap: spacing.md,
-    marginBottom: spacing.md,
+    marginBottom: spacing.lg,
+    ...shadow.card,
   },
   profileMeta: {
     flex: 1,
@@ -298,7 +302,7 @@ const styles = StyleSheet.create({
   },
   phoneText: {
     ...typography.body,
-    color: colors.success,
+    color: colors.inkSoft,
     marginTop: 2,
   },
   emailText: {
@@ -316,11 +320,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.card,
     padding: spacing.lg,
     marginBottom: spacing.sm,
+    minHeight: 64,
+    ...shadow.card,
   },
   menuLeft: {
     flexDirection: "row",
@@ -350,12 +354,13 @@ const styles = StyleSheet.create({
   },
   logoutButton: {
     marginTop: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.danger,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
+    flexDirection: "row",
+    gap: spacing.sm,
+    minHeight: 52,
+    borderRadius: radius.card,
     alignItems: "center",
-    backgroundColor: colors.surface,
+    justifyContent: "center",
+    backgroundColor: colors.dangerSoft,
   },
   logoutText: {
     color: colors.danger,

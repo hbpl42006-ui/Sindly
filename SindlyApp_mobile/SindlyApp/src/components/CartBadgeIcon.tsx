@@ -45,10 +45,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#FFFFFF",
+    borderColor: colors.white,
   },
   badgeText: {
-    color: "#FFFFFF",
+    color: colors.white,
     fontSize: 9,
     fontWeight: "800",
   },

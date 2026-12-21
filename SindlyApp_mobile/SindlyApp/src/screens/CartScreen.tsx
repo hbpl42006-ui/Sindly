@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import {
@@ -15,12 +16,14 @@ import { EmptyView, ErrorView, LoadingView } from "../components/StateView";
 import { useCart } from "../context/CartContext";
 import { CartStackParamList } from "../navigation/types";
 import { colors, radius, shadow, spacing, typography } from "../theme/colors";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CartItem } from "../types";
 
 type Props = NativeStackScreenProps<CartStackParamList, "CartHome">;
 
 export function CartScreen({ navigation }: Props) {
   const { cart, loading, error, refresh, updateItem, removeItem, clear } = useCart();
+  const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [mutatingId, setMutatingId] = useState<number | null>(null);
 
@@ -68,64 +71,60 @@ export function CartScreen({ navigation }: Props) {
     return <EmptyView message="Your cart is empty. Go add something tasty!" />;
   }
 
+  const lastIndex = cart.items.length - 1;
+
   return (
     <View style={styles.container}>
       <FlatList
         data={cart.items}
         keyExtractor={(item) => String(item.id)}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
-          <View style={styles.storeBanner}>
-            <View>
+          <View style={styles.groupHeader}>
+            <View style={styles.storeIcon}>
+              <Ionicons name="storefront" size={18} color={colors.primary} />
+            </View>
+            <View style={styles.flex}>
               <Text style={styles.storeLabel}>Ordering from</Text>
-              <Text style={styles.merchantName}>{cart.merchant_name}</Text>
+              <Text style={styles.merchantName} numberOfLines={1}>{cart.merchant_name}</Text>
             </View>
             <TouchableOpacity style={styles.clearPill} onPress={handleClear}>
               <Text style={styles.clearText}>Clear</Text>
             </TouchableOpacity>
           </View>
         }
-        renderItem={({ item }) => (
-          <View style={styles.itemCard}>
-            <View style={styles.thumbWrap}>
-              <InitialsAvatar
-                name={item.product_name}
-                imageUrl={item.product_image_url}
-                size={64}
-              />
-            </View>
+        renderItem={({ item, index }) => (
+          <View
+            style={[
+              styles.itemRow,
+              index === lastIndex && styles.itemRowLast,
+            ]}
+          >
+            <InitialsAvatar name={item.product_name} imageUrl={item.product_image_url} size={64} />
             <View style={styles.itemInfo}>
               <View style={styles.titleRow}>
-                <Text style={styles.itemName} numberOfLines={2}>
-                  {item.product_name}
-                </Text>
+                <Text style={styles.itemName} numberOfLines={2}>{item.product_name}</Text>
+                <Text style={styles.lineTotal}>₹{item.line_total}</Text>
+              </View>
+              <Text style={styles.itemVariant}>
+                {item.variant_name} · ₹{item.unit_price} each
+              </Text>
+              {!item.is_available && <Text style={styles.unavailable}>No longer available</Text>}
+              {item.price_changed && <Text style={styles.priceChanged}>Price updated</Text>}
+              <View style={styles.bottomRow}>
                 <TouchableOpacity
                   onPress={() => handleRemove(item)}
                   disabled={mutatingId === item.id}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  style={styles.removeBtn}
                 >
-                  <Text style={styles.removeIcon}>✕</Text>
+                  <Ionicons name="trash-outline" size={15} color={colors.danger} />
+                  <Text style={styles.removeText}>Remove</Text>
                 </TouchableOpacity>
-              </View>
-              <Text style={styles.itemVariant}>{item.variant_name}</Text>
-              {!item.is_available && (
-                <Text style={styles.unavailable}>No longer available</Text>
-              )}
-              {item.price_changed && (
-                <Text style={styles.priceChanged}>Price updated</Text>
-              )}
-              <View style={styles.bottomRow}>
-                <View>
-                  <Text style={styles.itemPrice}>₹{item.unit_price} each</Text>
-                  <Text style={styles.lineTotal}>₹{item.line_total}</Text>
-                </View>
                 <QuantityStepper
                   quantity={item.quantity}
                   disabled={mutatingId === item.id}
@@ -138,12 +137,10 @@ export function CartScreen({ navigation }: Props) {
         )}
       />
 
-      {/* Highlighted summary card */}
-      <View style={styles.summary}>
+      {/* Floating bill summary */}
+      <View style={[styles.summary, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
         <View style={styles.summaryLine}>
-          <Text style={styles.summaryLabel}>
-            Subtotal ({cart.total_quantity} qty)
-          </Text>
+          <Text style={styles.summaryLabel}>Subtotal ({cart.total_quantity} items)</Text>
           <Text style={styles.summaryValue}>₹{cart.subtotal}</Text>
         </View>
         <View style={styles.summaryLine}>
@@ -160,9 +157,11 @@ export function CartScreen({ navigation }: Props) {
           onPress={() => navigation.navigate("Checkout")}
           activeOpacity={0.9}
         >
-          <Text style={styles.checkoutText}>
-            Proceed to Checkout · ₹{cart.subtotal}
-          </Text>
+          <Text style={styles.checkoutText}>Proceed to checkout</Text>
+          <View style={styles.checkoutPrice}>
+            <Text style={styles.checkoutText}>₹{cart.subtotal}</Text>
+            <Ionicons name="arrow-forward" size={18} color={colors.white} />
+          </View>
         </TouchableOpacity>
       </View>
     </View>
@@ -170,132 +169,92 @@ export function CartScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   container: { flex: 1, backgroundColor: colors.background },
   listContent: { padding: spacing.lg, paddingBottom: spacing.xl },
-  storeBanner: {
+  groupHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: colors.headerDark,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-    ...shadow.card,
-  },
-  storeLabel: {
-    ...typography.caption,
-    color: "#E8D7CE",
-  },
-  merchantName: {
-    ...typography.h2,
-    color: "#FFFFFF",
-    marginTop: 2,
-  },
-  clearPill: {
-    backgroundColor: colors.headerMid,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-  },
-  clearText: {
-    ...typography.caption,
-    color: colors.primaryLight,
-    fontWeight: "700",
-  },
-  itemCard: {
-    flexDirection: "row",
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.md,
     gap: spacing.md,
-    ...shadow.card,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+    padding: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
-  thumbWrap: {
-    backgroundColor: colors.creamDeep,
-    borderRadius: radius.md,
-    padding: spacing.xs,
+  storeIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  itemInfo: { flex: 1 },
-  titleRow: {
+  storeLabel: { ...typography.caption, color: colors.muted },
+  merchantName: { ...typography.h3, color: colors.ink },
+  clearPill: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    backgroundColor: colors.dangerSoft,
+  },
+  clearText: { ...typography.captionBold, color: colors.danger },
+  itemRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: spacing.sm,
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
+  itemRowLast: {
+    borderBottomWidth: 0,
+    borderBottomLeftRadius: radius.card,
+    borderBottomRightRadius: radius.card,
+  },
+  itemInfo: { flex: 1 },
+  titleRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
   itemName: { ...typography.bodyBold, color: colors.ink, flex: 1 },
-  removeIcon: {
-    fontSize: 15,
-    color: colors.muted,
-    paddingHorizontal: 4,
-  },
-  itemVariant: {
-    ...typography.caption,
-    color: colors.muted,
-    marginTop: 2,
-  },
-  unavailable: {
-    ...typography.caption,
-    color: colors.danger,
-    marginTop: 2,
-    fontWeight: "600",
-  },
-  priceChanged: {
-    ...typography.caption,
-    color: colors.warning,
-    marginTop: 2,
-    fontWeight: "600",
-  },
+  itemVariant: { ...typography.caption, color: colors.inkSoft, marginTop: 2 },
+  unavailable: { ...typography.captionBold, color: colors.danger, marginTop: 2 },
+  priceChanged: { ...typography.captionBold, color: colors.warning, marginTop: 2 },
+  lineTotal: { ...typography.h3, color: colors.ink },
   bottomRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-end",
+    alignItems: "center",
     marginTop: spacing.sm,
   },
-  itemPrice: { ...typography.caption, color: colors.inkSoft },
-  lineTotal: { ...typography.h3, color: colors.ink },
+  removeBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
+  removeText: { ...typography.captionBold, color: colors.danger },
   summary: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
     backgroundColor: colors.surface,
-    padding: spacing.lg,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
+    paddingHorizontal: spacing.gutter,
+    paddingTop: spacing.lg,
     ...shadow.floating,
   },
-  summaryLine: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginVertical: 3,
-  },
+  summaryLine: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginVertical: 3 },
   summaryLabel: { ...typography.body, color: colors.inkSoft },
   summaryValue: { ...typography.bodyBold, color: colors.ink },
-  freeDelivery: {
-    ...typography.bodyBold,
-    color: colors.success,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.sm,
-  },
+  freeDelivery: { ...typography.bodyBold, color: colors.success },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.sm },
   totalLabel: { ...typography.h3, color: colors.ink },
   summaryTotal: { ...typography.h2, color: colors.ink },
   checkoutButton: {
+    minHeight: 54,
     backgroundColor: colors.primary,
-    paddingVertical: spacing.md + 2,
-    borderRadius: radius.pill,
-    alignItems: "center",
+    borderRadius: radius.card,
     marginTop: spacing.md,
+    paddingHorizontal: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  checkoutText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 15,
-  },
+  checkoutPrice: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  checkoutText: { ...typography.h3, color: colors.white },
 });

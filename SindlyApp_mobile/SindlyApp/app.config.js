@@ -1,0 +1,38 @@
+// Dynamic Expo config (replaces app.json). API URL is injected at build time
+// through EXPO_PUBLIC_API_BASE_URL (see eas.json); HTTPS only, no cleartext traffic.
+module.exports = () => ({
+  expo: {
+    "name": "Sindly",
+    "slug": "sindly",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAFAFA",
+    "splash": {
+        "image": "./assets/splash-icon.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#FFFFFF"
+    },
+    "ios": {
+        "supportsTablet": true,
+        "bundleIdentifier": "com.sindly.customerapp"
+    },
+    "android": {
+        "package": "com.sindly.customerapp",
+        "adaptiveIcon": {
+            "backgroundColor": "#FFFFFF",
+            "foregroundImage": "./assets/android-icon-foreground.png",
+            "backgroundImage": "./assets/android-icon-background.png",
+            "monochromeImage": "./assets/android-icon-monochrome.png"
+        },
+        "predictiveBackGestureEnabled": false
+    },
+    "web": {
+        "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+        "expo-secure-store"
+    ]
+},
+});

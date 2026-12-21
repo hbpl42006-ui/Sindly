@@ -6,6 +6,7 @@ interface Props {
   name: string;
   imageUrl?: string | null;
   size?: number;
+  round?: boolean;
 }
 
 /**
@@ -15,22 +16,23 @@ interface Props {
  * expected default appearance, not a bug (documentation: Image
  * handling section).
  */
-export function InitialsAvatar({ name, imageUrl, size = 48 }: Props) {
+export function InitialsAvatar({ name, imageUrl, size = 48, round }: Props) {
   const [failed, setFailed] = React.useState(false);
   const initials = getInitials(name);
+  const r = round ? size / 2 : radius.thumb;
   const showImage = !!imageUrl && !failed;
 
   return (
     <View
       style={[
         styles.container,
-        { width: size, height: size, borderRadius: radius.md },
+        { width: size, height: size, borderRadius: r },
       ]}
     >
       {showImage ? (
         <Image
           source={{ uri: imageUrl! }}
-          style={{ width: size, height: size, borderRadius: radius.md }}
+          style={{ width: size, height: size, borderRadius: r }}
           onError={() => setFailed(true)}
         />
       ) : (
@@ -49,13 +51,13 @@ function getInitials(name: string): string {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.primaryLight,
+    backgroundColor: colors.primaryRing,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
   initials: {
-    color: "#FFFFFF",
-    fontWeight: "700",
+    color: colors.primaryDark,
+    fontWeight: "800",
   },
 });

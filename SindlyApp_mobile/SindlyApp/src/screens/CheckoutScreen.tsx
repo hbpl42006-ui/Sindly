@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import React, { useCallback, useState } from "react";
@@ -20,6 +21,7 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { CartStackParamList } from "../navigation/types";
 import { colors, radius, shadow, spacing, typography } from "../theme/colors";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CustomerAddress, OrderDetail, PaymentMethod } from "../types";
 
 type Props = NativeStackScreenProps<CartStackParamList, "Checkout">;
@@ -38,6 +40,8 @@ export function CheckoutScreen({ navigation }: Props) {
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [addressDropdownOpen, setAddressDropdownOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
+  const insets = useSafeAreaInsets();
+  const [summaryOpen, setSummaryOpen] = useState(true);
   const [notes, setNotes] = useState("");
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<CouponValidation | null>(null);
@@ -172,7 +176,7 @@ export function CheckoutScreen({ navigation }: Props) {
           <View style={styles.cardHeader}>
             <Text style={styles.sectionTitle}>Delivery Address</Text>
             <TouchableOpacity onPress={() => goToAccountTab("Addresses")}>
-              <Text style={styles.linkText}>Manage</Text>
+              <Text style={styles.linkText}>Change</Text>
             </TouchableOpacity>
           </View>
 
@@ -192,9 +196,11 @@ export function CheckoutScreen({ navigation }: Props) {
                 onPress={() => setAddressDropdownOpen((o) => !o)}
               >
                 <View style={styles.iconBadge}>
-                  <Text style={styles.iconEmoji}>
-                    {selectedAddress ? addressIcon(selectedAddress.label) : "📍"}
-                  </Text>
+                  <Ionicons
+                    name={selectedAddress?.label === "work" ? "business" : selectedAddress?.label === "home" ? "home" : "location"}
+                    size={20}
+                    color={colors.primary}
+                  />
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.addressLabel}>
@@ -211,9 +217,7 @@ export function CheckoutScreen({ navigation }: Props) {
                     </Text>
                   )}
                 </View>
-                <Text style={styles.chevron}>
-                  {addressDropdownOpen ? "▲" : "▼"}
-                </Text>
+                <Ionicons name={addressDropdownOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
               </TouchableOpacity>
 
               {addressDropdownOpen && (
@@ -233,7 +237,7 @@ export function CheckoutScreen({ navigation }: Props) {
                         }}
                       >
                         <Text style={styles.addressLabel}>
-                          {addressIcon(addr.label)} {addr.label.toUpperCase()}
+                          {addr.label.toUpperCase()}
                           {addr.is_default ? " · Default" : ""}
                         </Text>
                         <Text style={styles.addressText}>
@@ -260,7 +264,7 @@ export function CheckoutScreen({ navigation }: Props) {
             onPress={() => setPaymentMethod("cod")}
           >
             <View style={styles.iconBadge}>
-              <Text style={styles.iconEmoji}>💵</Text>
+              <Ionicons name="cash-outline" size={22} color={colors.success} />
             </View>
             <View style={styles.flex}>
               <Text style={styles.paymentTitle}>Cash on Delivery</Text>
@@ -284,7 +288,7 @@ export function CheckoutScreen({ navigation }: Props) {
             onPress={() => setPaymentMethod("online")}
           >
             <View style={styles.iconBadge}>
-              <Text style={styles.iconEmoji}>💳</Text>
+              <Ionicons name="card-outline" size={22} color={colors.primary} />
             </View>
             <View style={styles.flex}>
               <Text style={styles.paymentTitle}>Pay Online</Text>
@@ -306,18 +310,23 @@ export function CheckoutScreen({ navigation }: Props) {
           <Text style={styles.sectionTitle}>Have a coupon?</Text>
           {coupon ? (
             <View style={styles.couponRow}>
-              <Text style={styles.freeText}>
-                {coupon.code} applied — you save ₹{coupon.discount_amount}
-              </Text>
+              <View style={styles.couponApplied}>
+                <Ionicons name="pricetag" size={16} color={colors.success} />
+                <Text style={styles.freeText}>
+                  {coupon.code} applied — you save ₹{coupon.discount_amount}
+                </Text>
+              </View>
               <TouchableOpacity onPress={removeCoupon}>
                 <Text style={styles.linkText}>Remove</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={styles.couponRow}>
+            <View style={styles.couponBox}>
+              <Ionicons name="pricetag-outline" size={18} color={colors.muted} />
               <TextInput
-                style={[styles.notesInput, styles.couponInput]}
+                style={styles.couponInput}
                 placeholder="Enter coupon code"
+                placeholderTextColor={colors.muted}
                 autoCapitalize="characters"
                 autoCorrect={false}
                 value={couponInput}
@@ -341,9 +350,16 @@ export function CheckoutScreen({ navigation }: Props) {
 
         {/* Order Summary Section */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Order Summary</Text>
-          <Text style={styles.merchantName}>🏪 {cart.merchant_name}</Text>
-          {cart.items.map((item) => (
+          <TouchableOpacity
+            style={styles.cardHeader}
+            activeOpacity={0.7}
+            onPress={() => setSummaryOpen((o) => !o)}
+          >
+            <Text style={styles.sectionTitle}>Order summary</Text>
+            <Ionicons name={summaryOpen ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
+          </TouchableOpacity>
+          <Text style={styles.merchantName}>{cart.merchant_name}</Text>
+          {summaryOpen && cart.items.map((item) => (
             <View key={item.id} style={styles.itemRow}>
               <Text style={styles.itemName} numberOfLines={1}>
                 {item.quantity} × {item.product_name} ({item.variant_name})
@@ -370,7 +386,7 @@ export function CheckoutScreen({ navigation }: Props) {
 
         {/* Delivery Notes */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Delivery Notes (optional)</Text>
+          <Text style={styles.sectionTitle}>Delivery notes (optional)</Text>
           <TextInput
             style={styles.notesInput}
             placeholder="e.g. Ring the bell twice"
@@ -384,7 +400,7 @@ export function CheckoutScreen({ navigation }: Props) {
         {error && <Text style={styles.errorText}>{error}</Text>}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
         <TouchableOpacity
           style={[
             styles.primaryButton,
@@ -394,11 +410,14 @@ export function CheckoutScreen({ navigation }: Props) {
           disabled={submitting || !selectedAddressId}
         >
           {submitting ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={colors.white} />
           ) : (
-            <Text style={styles.primaryButtonText}>
-              Place Order · ₹{payable}
-            </Text>
+            <>
+              <Text style={styles.primaryButtonText}>
+                {paymentMethod === "online" ? "Pay & place order" : "Place order"}
+              </Text>
+              <Text style={styles.primaryButtonText}>₹{payable}</Text>
+            </>
           )}
         </TouchableOpacity>
       </View>
@@ -426,9 +445,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.card,
     padding: spacing.lg,
     marginBottom: spacing.md,
     ...shadow.card,
@@ -459,17 +476,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: radius.button,
     padding: spacing.md,
-    backgroundColor: colors.cream,
+    backgroundColor: colors.background,
   },
   iconBadge: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: colors.creamDeep,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -496,7 +511,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     padding: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: radius.button,
     borderWidth: 1.5,
     borderColor: colors.border,
     marginTop: spacing.sm,
@@ -545,28 +560,42 @@ const styles = StyleSheet.create({
     marginVertical: spacing.sm,
   },
   couponRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  couponInput: { flex: 1, minHeight: 0 },
+  couponApplied: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
+  couponBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.background,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.button,
+    paddingLeft: spacing.md,
+    height: 50,
+    gap: spacing.sm,
+    overflow: "hidden",
+    flex: 1,
+  },
+  couponInput: { flex: 1, color: colors.ink, ...typography.bodyMedium, height: 50 },
   applyButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.md,
+    height: 50,
     paddingHorizontal: spacing.lg,
-    paddingVertical: 12,
-    minWidth: 80,
+    minWidth: 84,
     alignItems: "center",
+    justifyContent: "center",
   },
   totalRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 4 },
   totalLabel: { ...typography.h3, color: colors.ink },
   totalValue: { ...typography.h2, color: colors.ink },
   notesInput: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: radius.button,
     padding: spacing.md,
     minHeight: 64,
     textAlignVertical: "top",
     color: colors.ink,
     marginTop: spacing.xs,
-    backgroundColor: colors.cream,
+    backgroundColor: colors.background,
   },
   errorText: {
     ...typography.caption,
@@ -576,18 +605,22 @@ const styles = StyleSheet.create({
   },
   footer: {
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    padding: spacing.lg,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
     ...shadow.floating,
   },
   primaryButton: {
     backgroundColor: colors.primary,
-    paddingVertical: spacing.md + 2,
-    borderRadius: radius.pill,
+    minHeight: 54,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.card,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     width: "100%",
   },
   buttonDisabled: { opacity: 0.6 },
-  primaryButtonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },
+  primaryButtonText: { ...typography.h3, color: colors.white },
 });

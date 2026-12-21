@@ -33,9 +33,9 @@ const AccountStack = createNativeStackNavigator<AccountStackParamList>();
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
 const stackScreenOptions = {
-  headerStyle: { backgroundColor: colors.headerDark },
-  headerTintColor: "#FFFFFF",
-  headerTitleStyle: { fontWeight: "700" as const },
+  headerStyle: { backgroundColor: colors.background },
+  headerTintColor: colors.ink,
+  headerTitleStyle: { fontWeight: "700" as const, color: colors.ink },
   headerShadowVisible: false,
 };
 
@@ -54,7 +54,7 @@ function HomeStackNavigator() {
                   width: 34,
                   height: 34,
                   borderRadius: 10,
-                  backgroundColor: "#FFFFFF",
+                  backgroundColor: colors.primarySoft,
                   alignItems: "center",
                   justifyContent: "center",
                   overflow: "hidden",
@@ -68,7 +68,7 @@ function HomeStackNavigator() {
               </View>
               <Text
                 style={{
-                  color: "#FFFFFF",
+                  color: colors.ink,
                   fontSize: 19,
                   fontWeight: "800",
                   letterSpacing: 0.3,
@@ -173,9 +173,17 @@ export function RootNavigator() {
           headerShown: false,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.muted,
+          tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
           tabBarStyle: {
             backgroundColor: colors.surface,
-            borderTopColor: colors.border,
+            borderTopWidth: 0,
+            elevation: 12,
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: -3 },
+            shadowOpacity: 0.07,
+            shadowRadius: 12,
+            minHeight: 60,
+            paddingTop: 6,
           },
         }}
       >

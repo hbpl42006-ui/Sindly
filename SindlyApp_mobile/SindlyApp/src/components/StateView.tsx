@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
   ActivityIndicator,
@@ -6,15 +7,27 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Skeleton } from "./Skeleton";
 import { colors, radius, spacing, typography } from "../theme/colors";
 
 export function LoadingView({ label = "Loading..." }: { label?: string }) {
   return (
-    <View style={styles.center}>
-      <View style={styles.iconCircle}>
-        <ActivityIndicator color={colors.primary} size="large" />
+    <View style={styles.skelWrap}>
+      <Skeleton style={{ height: 44, borderRadius: radius.pill, marginBottom: spacing.lg }} />
+      <Skeleton style={{ height: 120, borderRadius: radius.xl, marginBottom: spacing.lg }} />
+      <View style={{ flexDirection: "row", gap: spacing.md, marginBottom: spacing.lg }}>
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} style={{ width: 62, height: 62, borderRadius: 31 }} />
+        ))}
       </View>
-      <Text style={styles.label}>{label}</Text>
+      <View style={{ flexDirection: "row", gap: spacing.md }}>
+        <Skeleton style={{ flex: 1, height: 180, borderRadius: radius.card }} />
+        <Skeleton style={{ flex: 1, height: 180, borderRadius: radius.card }} />
+      </View>
+      <View style={styles.skelLabel}>
+        <ActivityIndicator color={colors.primary} size="small" />
+        <Text style={styles.label}>{label}</Text>
+      </View>
     </View>
   );
 }
@@ -29,7 +42,7 @@ export function ErrorView({
   return (
     <View style={styles.center}>
       <View style={[styles.iconCircle, styles.errorCircle]}>
-        <Text style={styles.emoji}>⚠️</Text>
+        <Ionicons name="alert-circle-outline" size={34} color={colors.danger} />
       </View>
       <Text style={styles.errorText}>{message}</Text>
       {onRetry && (
@@ -45,7 +58,7 @@ export function EmptyView({ message }: { message: string }) {
   return (
     <View style={styles.center}>
       <View style={styles.iconCircle}>
-        <Text style={styles.emoji}>🧺</Text>
+        <Ionicons name="basket-outline" size={34} color={colors.muted} />
       </View>
       <Text style={styles.label}>{message}</Text>
     </View>
@@ -53,6 +66,8 @@ export function EmptyView({ message }: { message: string }) {
 }
 
 const styles = StyleSheet.create({
+  skelWrap: { flex: 1, padding: spacing.lg, backgroundColor: colors.background },
+  skelLabel: { flexDirection: "row", gap: spacing.sm, justifyContent: "center", alignItems: "center", marginTop: spacing.xl },
   center: {
     flex: 1,
     alignItems: "center",
@@ -92,10 +107,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
+    minHeight: 44,
+    justifyContent: "center",
   },
   retryText: {
-    color: "#FFFFFF",
+    color: colors.white,
     fontWeight: "700",
     fontSize: 14,
   },

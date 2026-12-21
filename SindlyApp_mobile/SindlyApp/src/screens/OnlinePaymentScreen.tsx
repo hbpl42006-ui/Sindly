@@ -126,6 +126,6 @@ const styles = StyleSheet.create({
   title: { ...typography.h2, marginBottom: spacing.sm, color: colors.ink },
   sub: { textAlign: "center", color: colors.inkSoft, marginVertical: spacing.md },
   button: { backgroundColor: colors.primary, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 12, marginTop: spacing.md },
-  buttonText: { color: "#fff", fontWeight: "700" },
+  buttonText: { color: colors.white, fontWeight: "700" },
   link: { color: colors.primary, marginTop: spacing.lg },
 });

@@ -15,7 +15,13 @@ import {
  * emulator, never a real device. Never ship a plain-HTTP LAN URL in
  * a release build.
  */
-export const API_BASE_URL = "http://10.159.109.220:8000/api/v1/";
+const PROD_API_BASE_URL = "https://api.sindly.store/api/v1/";
+const DEV_API_BASE_URL = "http://10.159.109.220:8000/api/v1/";
+
+// EXPO_PUBLIC_API_BASE_URL is inlined at build time (set per profile in eas.json).
+// Without it: dev (Expo Go / metro) uses the LAN server, release builds use production.
+export const API_BASE_URL: string =
+  process.env.EXPO_PUBLIC_API_BASE_URL || (__DEV__ ? DEV_API_BASE_URL : PROD_API_BASE_URL);
 
 const GUEST_ID_STORAGE_KEY = "sindly.guestId";
 

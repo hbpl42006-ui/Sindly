@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { colors, radius, spacing, typography } from "../theme/colors";
@@ -9,30 +10,27 @@ interface Props {
   disabled?: boolean;
 }
 
-export function QuantityStepper({
-  quantity,
-  onIncrement,
-  onDecrement,
-  disabled,
-}: Props) {
+export function QuantityStepper({ quantity, onIncrement, onDecrement, disabled }: Props) {
   return (
     <View style={styles.pill}>
       <TouchableOpacity
-        style={[styles.button, disabled && styles.buttonDisabled]}
+        style={[styles.button, disabled && styles.disabled]}
         onPress={onDecrement}
         disabled={disabled}
-        activeOpacity={0.75}
+        activeOpacity={0.7}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
       >
-        <Text style={styles.buttonText}>−</Text>
+        <Ionicons name="remove" size={18} color={colors.primary} />
       </TouchableOpacity>
       <Text style={styles.quantity}>{quantity}</Text>
       <TouchableOpacity
-        style={[styles.button, styles.buttonPlus, disabled && styles.buttonDisabled]}
+        style={[styles.button, styles.plus, disabled && styles.disabled]}
         onPress={onIncrement}
         disabled={disabled}
-        activeOpacity={0.75}
+        activeOpacity={0.7}
+        hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
       >
-        <Text style={styles.buttonPlusText}>+</Text>
+        <Ionicons name="add" size={18} color={colors.white} />
       </TouchableOpacity>
     </View>
   );
@@ -42,43 +40,20 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.creamDeep,
+    backgroundColor: colors.primarySoft,
     borderRadius: radius.pill,
-    padding: 3,
+    padding: 4,
     gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   button: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-  buttonPlus: {
-    backgroundColor: colors.primary,
-  },
-  buttonDisabled: {
-    opacity: 0.4,
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: colors.ink,
-    lineHeight: 18,
-  },
-  buttonPlusText: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#FFFFFF",
-    lineHeight: 18,
-  },
-  quantity: {
-    ...typography.bodyBold,
-    color: colors.ink,
-    minWidth: 18,
-    textAlign: "center",
-  },
+  plus: { backgroundColor: colors.primary },
+  disabled: { opacity: 0.4 },
+  quantity: { ...typography.h3, color: colors.ink, minWidth: 22, textAlign: "center" },
 });

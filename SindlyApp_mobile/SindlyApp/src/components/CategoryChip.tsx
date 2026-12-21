@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { colors, radius, shadow, spacing, typography } from "../theme/colors";
+import { colors, radius, spacing, typography } from "../theme/colors";
 
 function getCategoryEmoji(label: string): string {
   const lower = label.toLowerCase();
@@ -13,25 +13,48 @@ function getCategoryEmoji(label: string): string {
   return "🛍️";
 }
 
+const TINTS = ["#FFF0E6", "#E8F6EE", "#FFF5D6", "#EAF1FF", "#FCEBF3", "#F1ECFF"];
+
 export function CategoryChip({
   label,
   active,
   onPress,
+  variant = "pill",
+  index = 0,
 }: {
   label: string;
   active: boolean;
   onPress: () => void;
+  /** "circle" = icon-in-circle with label below (Home); "pill" = filter chip (Search). */
+  variant?: "pill" | "circle";
+  index?: number;
 }) {
+  if (variant === "circle") {
+    return (
+      <TouchableOpacity onPress={onPress} activeOpacity={0.8} style={styles.circleItem}>
+        <View
+          style={[
+            styles.circle,
+            { backgroundColor: TINTS[index % TINTS.length] },
+            active && styles.circleActive,
+          ]}
+        >
+          <Text style={styles.circleIcon}>{getCategoryEmoji(label)}</Text>
+        </View>
+        <Text style={[styles.circleLabel, active && styles.circleLabelActive]} numberOfLines={1}>
+          {label}
+        </Text>
+      </TouchableOpacity>
+    );
+  }
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.85}
       style={[styles.chip, active && styles.chipActive]}
     >
-      <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
-        <Text style={styles.icon}>{getCategoryEmoji(label)}</Text>
-      </View>
-      <Text style={[styles.text, active && styles.textActive]} numberOfLines={1}>
+      <Text style={styles.chipIcon}>{getCategoryEmoji(label)}</Text>
+      <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
         {label}
       </Text>
     </TouchableOpacity>
@@ -39,44 +62,35 @@ export function CategoryChip({
 }
 
 const styles = StyleSheet.create({
+  circleItem: { width: 72, alignItems: "center", marginRight: spacing.md },
+  circle: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "transparent",
+  },
+  circleActive: { borderColor: colors.primary },
+  circleIcon: { fontSize: 26 },
+  circleLabel: { ...typography.captionBold, color: colors.inkSoft, marginTop: 6, textAlign: "center" },
+  circleLabelActive: { color: colors.primary },
+
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: 6,
-    paddingRight: spacing.md,
-    paddingVertical: 6,
+    minHeight: 40,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     marginRight: spacing.sm,
     gap: 6,
-    ...shadow.card,
   },
-  chipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  iconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.creamDeep,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconWrapActive: {
-    backgroundColor: "rgba(255,255,255,0.22)",
-  },
-  icon: {
-    fontSize: 14,
-  },
-  text: {
-    ...typography.bodyBold,
-    color: colors.ink,
-    fontSize: 13,
-  },
-  textActive: {
-    color: "#FFFFFF",
-  },
+  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipIcon: { fontSize: 14 },
+  chipText: { ...typography.bodyBold, color: colors.ink },
+  chipTextActive: { color: colors.white },
 });

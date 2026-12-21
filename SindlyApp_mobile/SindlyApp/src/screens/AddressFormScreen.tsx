@@ -262,7 +262,7 @@ export function AddressFormScreen({ route, navigation }: Props) {
               value={isDefault}
               onValueChange={setIsDefault}
               trackColor={{ false: colors.border, true: colors.primaryLight }}
-              thumbColor={isDefault ? colors.primary : "#FFFFFF"}
+              thumbColor={isDefault ? colors.primary : colors.white}
             />
           </View>
 
@@ -274,7 +274,7 @@ export function AddressFormScreen({ route, navigation }: Props) {
             disabled={saving}
           >
             {saving ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={colors.white} />
             ) : (
               <Text style={styles.saveButtonText}>
                 {isEditing ? "Update Address" : "Save Address"}
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.7 },
   saveButtonText: {
-    color: "#FFFFFF",
+    color: colors.white,
     fontWeight: "700",
     fontSize: 15,
   },

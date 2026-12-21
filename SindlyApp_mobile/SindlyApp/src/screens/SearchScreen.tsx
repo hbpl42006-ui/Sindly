@@ -22,7 +22,9 @@ import {
   SortOption,
   TrendingSearchItem,
 } from "../api/search";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CategoryChip } from "../components/CategoryChip";
+import { Skeleton } from "../components/Skeleton";
 import { MerchantCard } from "../components/MerchantCard";
 import { ProductCard } from "../components/ProductCard";
 import { HomeStackParamList } from "../navigation/types";
@@ -38,6 +40,10 @@ const SORT_OPTIONS: { key: SortOption; label: string }[] = [
 ];
 
 export function SearchScreen({ navigation }: Props) {
+  const insets = useSafeAreaInsets();
+  useEffect(() => {
+    navigation.setOptions({ headerShown: false });
+  }, [navigation]);
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -132,12 +138,19 @@ export function SearchScreen({ navigation }: Props) {
   return (
     <View style={styles.container}>
       {/* Search Input Bar */}
-      <View style={styles.searchBarWrap}>
+      <View style={[styles.searchBarWrap, { paddingTop: insets.top + spacing.sm }]}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => navigation.goBack()}
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="chevron-back" size={22} color={colors.ink} />
+        </TouchableOpacity>
         <View style={styles.searchBox}>
           <Ionicons name="search" size={18} color={colors.muted} />
           <TextInput
             style={styles.input}
-            placeholder="Search products, groceries, stores..."
+            placeholder="Search for groceries, snacks..."
             placeholderTextColor={colors.muted}
             value={query}
             onChangeText={(val) => {
@@ -150,6 +163,7 @@ export function SearchScreen({ navigation }: Props) {
           />
           {query.length > 0 && (
             <TouchableOpacity
+              hitSlop={12}
               onPress={() => {
                 setQuery("");
                 setSubmittedQuery("");
@@ -209,7 +223,7 @@ export function SearchScreen({ navigation }: Props) {
 
             {trending.length > 0 && (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Trending 🔥</Text>
+                <Text style={styles.sectionTitle}>Trending now</Text>
                 <View style={styles.chipsWrap}>
                   {trending.map((t) => (
                     <TouchableOpacity
@@ -289,17 +303,23 @@ export function SearchScreen({ navigation }: Props) {
             </ScrollView>
 
             {loading ? (
-              <ActivityIndicator
-                color={colors.primary}
-                size="large"
-                style={{ marginTop: 40 }}
-              />
+              <View style={{ gap: spacing.md, marginTop: spacing.sm }}>
+                <Skeleton style={{ height: 84, borderRadius: radius.card }} />
+                <View style={{ flexDirection: "row", gap: spacing.md }}>
+                  <Skeleton style={{ flex: 1, height: 200, borderRadius: radius.card }} />
+                  <Skeleton style={{ flex: 1, height: 200, borderRadius: radius.card }} />
+                </View>
+              </View>
             ) : products.length === 0 && merchants.length === 0 ? (
               <View style={styles.emptyBox}>
-                <Ionicons name="search-outline" size={44} color={colors.muted} />
-                <Text style={styles.emptyTitle}>No results found</Text>
+                <View style={styles.emptyCircle}>
+                  <Ionicons name="search-outline" size={44} color={colors.muted} />
+                </View>
+                <Text style={styles.emptyTitle}>
+                  {submittedQuery ? `No results for "${submittedQuery}"` : "No results found"}
+                </Text>
                 <Text style={styles.emptySub}>
-                  Try another keyword or clear filters.
+                  Check the spelling, try a more general word, or clear the filters.
                 </Text>
               </View>
             ) : (
@@ -350,18 +370,30 @@ export function SearchScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   searchBarWrap: {
-    backgroundColor: colors.headerDark,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    paddingTop: spacing.xs,
-  },
-  searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
+    gap: spacing.sm,
+    backgroundColor: colors.background,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  backBtn: {
+    width: 44,
     height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    ...shadow.card,
+  },
+  searchBox: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F4F1EE",
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    height: 48,
     gap: spacing.sm,
   },
   input: { flex: 1, fontSize: 15, color: colors.ink },
@@ -369,10 +401,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     marginHorizontal: spacing.lg,
     marginTop: spacing.xs,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadow.card,
+    borderRadius: radius.card,
+    ...shadow.raised,
   },
   suggestionRow: {
     flexDirection: "row",
@@ -403,13 +433,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    paddingVertical: 7,
+    minHeight: 40,
     borderRadius: radius.pill,
   },
   queryChipText: { ...typography.body, color: colors.ink },
   trendingChip: {
     backgroundColor: colors.primarySoft,
-    borderColor: colors.primaryLight,
+    borderColor: colors.primaryRing,
   },
   trendingChipText: {
     ...typography.bodyBold,
@@ -422,31 +452,39 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingHorizontal: spacing.lg,
+    minHeight: 40,
     marginRight: spacing.sm,
     justifyContent: "center",
   },
   sortPillActive: {
-    backgroundColor: colors.headerDark,
-    borderColor: colors.headerDark,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
-  sortText: { ...typography.caption, color: colors.ink, fontWeight: "600" },
-  sortTextActive: { color: "#FFFFFF" },
+  sortText: { ...typography.captionBold, color: colors.ink },
+  sortTextActive: { color: colors.white },
   maxPriceInput: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
-    minWidth: 74,
-    height: 30,
-    fontSize: 12,
+    minWidth: 80,
+    height: 40,
+    fontSize: 13,
     color: colors.ink,
   },
   grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -spacing.xs },
   gridItem: { width: "50%" },
-  emptyBox: { alignItems: "center", marginTop: 60 },
-  emptyTitle: { ...typography.h3, color: colors.ink, marginTop: spacing.sm },
-  emptySub: { ...typography.body, color: colors.muted, marginTop: 4 },
+  emptyBox: { alignItems: "center", marginTop: 60, paddingHorizontal: spacing.xl },
+  emptyCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: colors.skeleton,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyTitle: { ...typography.h3, color: colors.ink, marginTop: spacing.lg, textAlign: "center" },
+  emptySub: { ...typography.body, color: colors.inkSoft, marginTop: 4, textAlign: "center" },
 });
