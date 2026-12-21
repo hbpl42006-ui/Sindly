@@ -63,6 +63,32 @@ class AdminMerchantCreateSerializer(serializers.Serializer):
     )
 
 
+class AdminMerchantStaffCreateSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+    role = serializers.ChoiceField(choices=MerchantStaff.Role.choices, default=MerchantStaff.Role.OWNER)
+    # Optional: leave blank and the server generates a strong random password.
+    password = serializers.CharField(required=False, allow_blank=True, write_only=True, default="")
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        if User.objects.filter(username__iexact=value).exists() or User.objects.filter(
+            email__iexact=value
+        ).exists():
+            raise serializers.ValidationError("An account with this email already exists.")
+        return value
+
+    def validate_password(self, value):
+        if value:
+            from django.contrib.auth.password_validation import validate_password
+
+            validate_password(value)
+        return value
+
+
 class AdminMerchantStaffSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source="user.email", read_only=True)
     username = serializers.CharField(source="user.username", read_only=True)

@@ -100,6 +100,21 @@ export const updateMerchantStatus = (
     body: JSON.stringify({ status, reason }),
   });
 
+export const createMerchantStaff = (
+  merchantId: number,
+  payload: { email: string; name?: string; role?: "owner" | "staff"; password?: string }
+) =>
+  apiFetch<{ id: number; email: string; generated_password?: string }>(
+    `/admin/merchants/${merchantId}/staff/`,
+    { method: "POST", body: JSON.stringify(payload) }
+  );
+
+export const resetMerchantStaffPassword = (merchantId: number, staffId: number) =>
+  apiFetch<{ email: string; generated_password: string }>(
+    `/admin/merchants/${merchantId}/staff/${staffId}/reset-password/`,
+    { method: "POST" }
+  );
+
 export const fetchRiders = () => apiFetch<AdminRider[]>("/admin/riders/");
 
 export const verifyRider = (

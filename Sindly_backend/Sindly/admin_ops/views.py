@@ -27,6 +27,7 @@ from .serializers import (
     AdminMerchantCreateSerializer,
     AdminMerchantListSerializer,
     AdminMerchantProductSerializer,
+    AdminMerchantStaffCreateSerializer,
     AdminMerchantStaffSerializer,
     AdminMerchantStatusSerializer,
     AdminOrderCancelSerializer,
@@ -267,6 +268,84 @@ class AdminMerchantDetailView(APIView):
         data["products"] = AdminMerchantProductSerializer(products, many=True).data
         data["recent_orders"] = AdminOrderListSerializer(recent_orders, many=True).data
         return Response(data)
+
+
+def _generate_password() -> str:
+    import secrets
+
+    return secrets.token_urlsafe(12)
+
+
+class AdminMerchantStaffCreateView(APIView):
+    """
+    POST /api/v1/admin/merchants/{id}/staff/
+    Creates a merchant login (email + password). If no password is supplied a
+    strong random one is generated and returned ONCE in the response.
+    """
+
+    permission_classes = [IsPlatformAdmin]
+
+    def post(self, request, merchant_id):
+        merchant = Merchant.objects.filter(pk=merchant_id).first()
+        if merchant is None:
+            raise NotFound({"code": "MERCHANT_NOT_FOUND", "message": "Merchant not found."})
+        serializer = AdminMerchantStaffCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        generated = not data["password"]
+        password = data["password"] or _generate_password()
+        parts = data["name"].strip().split(" ", 1)
+        with transaction.atomic():
+            user = User.objects.create(
+                username=data["email"],
+                email=data["email"],
+                first_name=parts[0] if parts[0] else "",
+                last_name=parts[1] if len(parts) > 1 else "",
+            )
+            user.set_password(password)
+            user.save(update_fields=["password"])
+            staff = MerchantStaff.objects.create(
+                user=user, merchant=merchant, role=data["role"], is_active=True
+            )
+            AdminActionLog.objects.create(
+                admin=request.user,
+                action_type="merchant_staff_created",
+                target_type="merchant",
+                target_id=merchant.id,
+                reason="",
+                metadata={"email": data["email"], "role": data["role"]},
+            )
+        body = AdminMerchantStaffSerializer(staff).data
+        if generated:
+            body["generated_password"] = password
+        return Response(body, status=status.HTTP_201_CREATED)
+
+
+class AdminMerchantStaffResetPasswordView(APIView):
+    """POST /api/v1/admin/merchants/{id}/staff/{staff_id}/reset-password/ — returns a new random password once."""
+
+    permission_classes = [IsPlatformAdmin]
+
+    def post(self, request, merchant_id, staff_id):
+        staff = (
+            MerchantStaff.objects.select_related("user")
+            .filter(pk=staff_id, merchant_id=merchant_id)
+            .first()
+        )
+        if staff is None:
+            raise NotFound({"code": "STAFF_NOT_FOUND", "message": "Staff member not found."})
+        password = _generate_password()
+        staff.user.set_password(password)
+        staff.user.save(update_fields=["password"])
+        AdminActionLog.objects.create(
+            admin=request.user,
+            action_type="merchant_staff_password_reset",
+            target_type="merchant",
+            target_id=merchant_id,
+            reason="",
+            metadata={"email": staff.user.email},
+        )
+        return Response({"email": staff.user.email, "generated_password": password})
 
 
 class AdminMerchantStatusView(APIView):

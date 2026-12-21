@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { fetchMerchantDetail } from "@/lib/api";
+import { createMerchantStaff, fetchMerchantDetail, resetMerchantStaffPassword } from "@/lib/api";
 import { AdminMerchantDetail } from "@/lib/types";
 
 export default function MerchantDetailPage() {
@@ -13,11 +13,54 @@ export default function MerchantDetailPage() {
   const [merchant, setMerchant] = useState<AdminMerchantDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [credential, setCredential] = useState<{ email: string; password: string } | null>(null);
+
+  const load = React.useCallback(() => {
     fetchMerchantDetail(id)
       .then(setMerchant)
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load merchant"));
   }, [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleCreateStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    setError(null);
+    try {
+      const r = await createMerchantStaff(id, {
+        email: email.trim(),
+        name: name.trim(),
+        role: "owner",
+        password: password || undefined,
+      });
+      setCredential({ email: r.email, password: r.generated_password ?? password });
+      setEmail("");
+      setName("");
+      setPassword("");
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create login");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleReset = async (staffId: number) => {
+    if (!confirm("Reset this merchant's password? The old password stops working.")) return;
+    try {
+      const r = await resetMerchantStaffPassword(id, staffId);
+      setCredential({ email: r.email, password: r.generated_password });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Reset failed");
+    }
+  };
 
   return (
     <AdminShell>
@@ -42,13 +85,37 @@ export default function MerchantDetailPage() {
               ) : (
                 <ul className="space-y-2 text-sm">
                   {merchant.staff.map((s) => (
-                    <li key={s.id} className="flex justify-between">
+                    <li key={s.id} className="flex justify-between items-center gap-2">
                       <span>{s.name} ({s.email})</span>
-                      <span className="text-xs font-semibold uppercase text-slate-500">{s.role}</span>
+                      <span className="flex items-center gap-3">
+                        <span className="text-xs font-semibold uppercase text-slate-500">{s.role}</span>
+                        <button onClick={() => handleReset(s.id)} className="text-xs text-orange-600 font-medium hover:underline">
+                          Reset password
+                        </button>
+                      </span>
                     </li>
                   ))}
                 </ul>
               )}
+
+              {credential && (
+                <div className="mt-4 p-3 rounded-lg bg-green-50 border border-green-200 text-sm">
+                  <div className="font-semibold text-green-800">Login credentials (shown once — copy now)</div>
+                  <div className="mt-1 font-mono text-slate-900">Email: {credential.email}</div>
+                  <div className="font-mono text-slate-900">Password: {credential.password}</div>
+                  <button onClick={() => setCredential(null)} className="mt-2 text-xs text-slate-600 underline">Dismiss</button>
+                </div>
+              )}
+
+              <form onSubmit={handleCreateStaff} className="mt-4 pt-4 border-t border-slate-200 space-y-2">
+                <div className="text-sm font-semibold text-slate-900">Create merchant login</div>
+                <input required type="email" placeholder="Login email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                <input placeholder="Owner name (optional)" value={name} onChange={(e) => setName(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                <input type="text" placeholder="Password (leave blank to auto-generate a strong one)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                <button disabled={creating} className="px-4 py-2 bg-orange-600 text-white text-sm font-semibold rounded-lg hover:bg-orange-700 disabled:opacity-50">
+                  {creating ? "Creating..." : "Create login"}
+                </button>
+              </form>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-5">

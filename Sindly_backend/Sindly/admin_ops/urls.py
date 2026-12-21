@@ -7,6 +7,8 @@ from .views import (
     AdminLoginView,
     AdminMerchantDetailView,
     AdminMerchantListView,
+    AdminMerchantStaffCreateView,
+    AdminMerchantStaffResetPasswordView,
     AdminMerchantStatusView,
     AdminOrderCancelView,
     AdminOrderDetailView,
@@ -32,6 +34,16 @@ urlpatterns = [
         "admin/merchants/<int:merchant_id>/status/",
         AdminMerchantStatusView.as_view(),
         name="admin-merchant-status",
+    ),
+    path(
+        "admin/merchants/<int:merchant_id>/staff/",
+        AdminMerchantStaffCreateView.as_view(),
+        name="admin-merchant-staff-create",
+    ),
+    path(
+        "admin/merchants/<int:merchant_id>/staff/<int:staff_id>/reset-password/",
+        AdminMerchantStaffResetPasswordView.as_view(),
+        name="admin-merchant-staff-reset",
     ),
     path("admin/riders/", AdminRiderListView.as_view(), name="admin-riders"),
     path(
