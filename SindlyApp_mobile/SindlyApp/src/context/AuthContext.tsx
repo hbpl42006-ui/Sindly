@@ -8,13 +8,13 @@ import React, {
 } from "react";
 import {
   fetchProfile,
-  requestOtp as apiRequestOtp,
+  requestEmailOtp as apiRequestOtp,
   updateProfile as apiUpdateProfile,
-  verifyOtp as apiVerifyOtp,
+  verifyEmailOtp as apiVerifyOtp,
 } from "../api/auth";
 import { clearTokens, getAccessToken, saveTokens } from "../api/authStorage";
 import { getGuestId, setAuthExpiredListener } from "../api/client";
-import { OtpRequestResponse, UserProfile } from "../types";
+import { EmailOtpRequestResponse, UserProfile } from "../types";
 
 interface LoginResult {
   user: UserProfile;
@@ -28,8 +28,9 @@ interface AuthContextValue {
   user: UserProfile | null;
   isAuthenticated: boolean;
   loading: boolean;
-  requestOtp: (phoneNumber: string) => Promise<OtpRequestResponse>;
-  verifyOtpAndLogin: (phoneNumber: string, otp: string) => Promise<LoginResult>;
+  /** Email-OTP login (identifier = email address). */
+  requestOtp: (email: string) => Promise<EmailOtpRequestResponse>;
+  verifyOtpAndLogin: (email: string, otp: string) => Promise<LoginResult>;
   updateUserProfile: (
     payload: Partial<Pick<UserProfile, "first_name" | "last_name" | "email">>
   ) => Promise<UserProfile>;
@@ -68,14 +69,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => setAuthExpiredListener(null);
   }, [hydrate]);
 
-  const requestOtp = useCallback(async (phoneNumber: string) => {
-    return apiRequestOtp(phoneNumber);
+  const requestOtp = useCallback(async (email: string) => {
+    return apiRequestOtp(email);
   }, []);
 
   const verifyOtpAndLogin = useCallback(
-    async (phoneNumber: string, otp: string): Promise<LoginResult> => {
+    async (email: string, otp: string): Promise<LoginResult> => {
       const guestId = await getGuestId();
-      const res = await apiVerifyOtp(phoneNumber, otp, guestId);
+      const res = await apiVerifyOtp(email, otp, guestId);
       await saveTokens(res.access, res.refresh);
       setUser(res.user);
       return {

@@ -29,6 +29,20 @@ class OTPPhoneThrottle(_OTPBaseThrottle):
         return self.cache_format % {"scope": self.scope, "ident": phone}
 
 
+class OTPEmailThrottle(_OTPBaseThrottle):
+    """Same limits as the phone throttle (default 3 per 5 minutes), keyed by email address."""
+
+    scope = "otp_email"
+    limit_setting = "OTP_REQUEST_RATE_LIMIT"
+    window_setting = "OTP_REQUEST_RATE_WINDOW_SECONDS"
+
+    def get_cache_key(self, request, view):
+        email = str(request.data.get("email", "")).strip().lower() if hasattr(request.data, "get") else ""
+        if not email:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": email}
+
+
 class OTPIPThrottle(_OTPBaseThrottle):
     """Coarse per-IP cap so one client can't spray OTPs across many numbers."""
 

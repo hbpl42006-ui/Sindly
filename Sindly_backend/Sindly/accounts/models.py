@@ -27,6 +27,9 @@ class CustomerProfile(TimeStampedModel):
     )
     phone_number = models.CharField(max_length=20, blank=True, db_index=True)
     phone_verified = models.BooleanField(default=False)
+    # Set only by a successful email-OTP verification (lower-cased), never from
+    # user-editable profile input, so it can safely identify a customer.
+    email = models.EmailField(blank=True, db_index=True)
 
     class Meta:
         constraints = [
@@ -34,7 +37,12 @@ class CustomerProfile(TimeStampedModel):
                 fields=["phone_number"],
                 condition=~models.Q(phone_number=""),
                 name="unique_non_empty_phone_number",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["email"],
+                condition=~models.Q(email=""),
+                name="unique_non_empty_verified_email",
+            ),
         ]
 
     def __str__(self):
@@ -68,6 +76,32 @@ class PhoneOTP(TimeStampedModel):
     @property
     def is_consumed(self) -> bool:
         return self.consumed_at is not None
+
+
+class EmailOTP(TimeStampedModel):
+    """
+    Hashed one-time passcode issued for email login/signup (used while SMS
+    delivery is unavailable). Same lifecycle as PhoneOTP; the raw code is
+    never stored.
+    """
+
+    email = models.EmailField(db_index=True)
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    max_attempts = models.PositiveSmallIntegerField(default=5)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["email", "consumed_at"])]
+
+    def __str__(self):
+        return f"EmailOTP<{self.email} expires={self.expires_at}>"
+
+    @property
+    def is_expired(self) -> bool:
+        return timezone.now() >= self.expires_at
 
 
 class CustomerAddress(TimeStampedModel):

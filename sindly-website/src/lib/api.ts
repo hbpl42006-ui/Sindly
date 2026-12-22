@@ -124,9 +124,11 @@ const get = <R>(p: string, params?: Opts["params"]) => request<R>(p, { params })
 const send = <R>(method: string, p: string, body?: unknown) => request<R>(p, { method, body });
 
 // ---- auth
-export const requestOtp = (phone_number: string) => send<T.OtpRequestResponse>("POST", "auth/otp/request/", { phone_number });
-export const verifyOtp = (phone_number: string, otp: string, guest_id?: string | null) =>
-  send<T.OtpVerifyResponse>("POST", "auth/otp/verify/", guest_id ? { phone_number, otp, guest_id } : { phone_number, otp });
+// Email OTP is the active login channel (SMS/DLT pending). The backend still accepts `phone_number`
+// on the same endpoints, so switching back later only means changing these two calls.
+export const requestOtp = (email: string) => send<T.EmailOtpRequestResponse>("POST", "auth/otp/request/", { email });
+export const verifyOtp = (email: string, otp: string, guest_id?: string | null) =>
+  send<T.OtpVerifyResponse>("POST", "auth/otp/verify/", guest_id ? { email, otp, guest_id } : { email, otp });
 export const fetchProfile = () => get<T.UserProfile>("auth/me/");
 export const updateProfile = (p: Partial<Pick<T.UserProfile, "first_name" | "last_name" | "email">>) =>
   send<T.UserProfile>("PATCH", "auth/me/", p);

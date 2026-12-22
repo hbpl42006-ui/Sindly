@@ -125,7 +125,7 @@ export function AccountScreen({ navigation }: Props) {
         <View style={styles.profileMeta}>
           <Text style={styles.displayName}>{displayName}</Text>
           <Text style={styles.phoneText}>
-            {user.phone_number}{user.phone_verified ? "  ·  Verified" : ""}
+            {user.phone_number || user.email}{user.phone_verified || user.email_verified ? "  ·  Verified" : ""}
           </Text>
           {user.email ? (
             <Text style={styles.emailText}>{user.email}</Text>

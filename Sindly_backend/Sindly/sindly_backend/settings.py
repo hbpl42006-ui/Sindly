@@ -347,6 +347,20 @@ CASHFREE_RETURN_URL = os.environ.get(
 # Unpaid online orders older than this are reconciled and, if still unpaid, cancelled.
 PAYMENT_PENDING_EXPIRY_MINUTES = int(os.environ.get("PAYMENT_PENDING_EXPIRY_MINUTES", "30"))
 
+# Email OTP delivery (temporary login channel while SMS/DLT is pending).
+# Gmail SMTP with an *App Password* (not the account password). Missing credentials
+# fall back to printing the OTP in the server log when OTP_LOG_TO_CONSOLE is on.
+EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = "smtp.gmail.com"
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 10
+EMAIL_HOST_USER = os.environ.get("GMAIL_SMTP_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("GMAIL_SMTP_APP_PASSWORD", "").replace(" ", "")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or (
+    f"Sindly <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "Sindly <noreply@sindly.store>"
+)
+
 # SMS provider: "dev" (console, default) | "msg91" | "twilio" | dotted path.
 # A real provider with missing credentials falls back to "dev" with a warning.
 SMS_BACKEND = os.environ.get("SMS_BACKEND", "dev")

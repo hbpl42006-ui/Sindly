@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
 from merchants.models import ServiceZone
 from rest_framework import serializers
 
@@ -6,8 +7,28 @@ from .models import CustomerAddress, CustomerProfile
 from .utils import normalize_phone_number, normalize_pincode
 
 
+def _normalize_email(value: str) -> str:
+    email = str(value or "").strip().lower()
+    try:
+        validate_email(email)
+    except DjangoValidationError:
+        raise serializers.ValidationError("Enter a valid email address.")
+    return email
+
+
+def _exactly_one_identifier(attrs):
+    if attrs.get("phone_number") and attrs.get("email"):
+        raise serializers.ValidationError("Provide either phone_number or email, not both.")
+    if not attrs.get("phone_number") and not attrs.get("email"):
+        raise serializers.ValidationError("Provide an email address.")
+    return attrs
+
+
 class OTPRequestSerializer(serializers.Serializer):
-    phone_number = serializers.CharField(max_length=20)
+    """Identify the user by email (current login flow) or phone number (SMS flow, kept for later)."""
+
+    phone_number = serializers.CharField(max_length=20, required=False)
+    email = serializers.CharField(max_length=254, required=False)
 
     def validate_phone_number(self, value):
         try:
@@ -15,9 +36,16 @@ class OTPRequestSerializer(serializers.Serializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.message)
 
+    def validate_email(self, value):
+        return _normalize_email(value)
+
+    def validate(self, attrs):
+        return _exactly_one_identifier(attrs)
+
 
 class OTPVerifySerializer(serializers.Serializer):
-    phone_number = serializers.CharField(max_length=20)
+    phone_number = serializers.CharField(max_length=20, required=False)
+    email = serializers.CharField(max_length=254, required=False)
     otp = serializers.CharField(min_length=4, max_length=8)
 
     def validate_phone_number(self, value):
@@ -26,11 +54,17 @@ class OTPVerifySerializer(serializers.Serializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.message)
 
+    def validate_email(self, value):
+        return _normalize_email(value)
+
     def validate_otp(self, value):
         cleaned = str(value).strip()
         if not cleaned.isdigit():
             raise serializers.ValidationError("OTP must contain digits only.")
         return cleaned
+
+    def validate(self, attrs):
+        return _exactly_one_identifier(attrs)
 
 
 class UserProfileSerializer(serializers.Serializer):
@@ -48,6 +82,7 @@ class UserProfileSerializer(serializers.Serializer):
             "id": user.id,
             "phone_number": profile.phone_number,
             "phone_verified": profile.phone_verified,
+            "email_verified": bool(profile.email),
             "first_name": user.first_name,
             "last_name": user.last_name,
             "email": user.email,

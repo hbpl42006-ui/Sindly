@@ -18,7 +18,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import CustomerAddress, CustomerProfile, GuestIdentity, PhoneOTP
+from .email import EmailDeliveryError, send_otp_email
+from .models import CustomerAddress, CustomerProfile, EmailOTP, GuestIdentity, PhoneOTP
 from .serializers import (
     CustomerAddressSerializer,
     OTPRequestSerializer,
@@ -27,7 +28,7 @@ from .serializers import (
     UserProfileSerializer,
 )
 from .sms import SMSDeliveryError, get_sms_backend
-from .throttles import OTPIPThrottle, OTPPhoneThrottle
+from .throttles import OTPEmailThrottle, OTPIPThrottle, OTPPhoneThrottle
 from .utils import normalize_pincode
 
 logger = logging.getLogger(__name__)
@@ -65,7 +66,7 @@ class OTPRequestView(APIView):
     """
 
     permission_classes = [AllowAny]
-    throttle_classes = [OTPPhoneThrottle, OTPIPThrottle]
+    throttle_classes = [OTPPhoneThrottle, OTPEmailThrottle, OTPIPThrottle]
 
     def throttled(self, request, wait):
         retry_after = int(wait or 0) + 1
@@ -79,9 +80,14 @@ class OTPRequestView(APIView):
         exc.wait = wait  # DRF turns this into a Retry-After header
         raise exc
 
+    def _post_email(self, email):
+        return _email_otp_request(email)
+
     def post(self, request):
         serializer = OTPRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if "email" in serializer.validated_data:
+            return self._post_email(serializer.validated_data["email"])
         phone_number = serializer.validated_data["phone_number"]
 
         now = timezone.now()
@@ -141,6 +147,117 @@ class OTPRequestView(APIView):
         )
 
 
+def _email_otp_request(email: str) -> Response:
+    """Issue and email a login OTP (same cooldown/expiry/attempt rules as the phone flow)."""
+    now = timezone.now()
+    cooldown = getattr(settings, "OTP_RESEND_COOLDOWN_SECONDS", 30)
+    if cooldown > 0:
+        latest = EmailOTP.objects.filter(email=email).first()
+        if latest is not None:
+            elapsed = (now - latest.created_at).total_seconds()
+            if elapsed < cooldown:
+                retry_after = int(cooldown - elapsed) + 1
+                return Response(
+                    {
+                        "code": "OTP_RATE_LIMITED",
+                        "message": f"Please wait {retry_after}s before requesting another OTP.",
+                        "retry_after_seconds": retry_after,
+                    },
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+
+    expiry_minutes = getattr(settings, "OTP_EXPIRY_MINUTES", 5)
+    code = _generate_otp(getattr(settings, "OTP_LENGTH", 6))
+    with transaction.atomic():
+        EmailOTP.objects.filter(email=email, consumed_at__isnull=True).update(consumed_at=now)
+        EmailOTP.objects.create(
+            email=email,
+            code_hash=make_password(code),
+            expires_at=now + timedelta(minutes=expiry_minutes),
+            max_attempts=getattr(settings, "OTP_MAX_ATTEMPTS", 5),
+        )
+    try:
+        send_otp_email(email, code, expiry_minutes)
+    except EmailDeliveryError:
+        logger.exception("OTP email delivery failed")
+        return Response(
+            {"code": "EMAIL_SEND_FAILED", "message": "We couldn't send the OTP email right now. Please try again shortly."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    logger.info("Email OTP issued")
+    return Response(
+        {
+            "email": email,
+            "expires_in_seconds": expiry_minutes * 60,
+            "resend_cooldown_seconds": cooldown,
+            "message": "OTP sent to your email.",
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+def _email_otp_verify(request, email: str, otp_code: str) -> Response:
+    record = (
+        EmailOTP.objects.filter(email=email, consumed_at__isnull=True).order_by("-created_at").first()
+    )
+    if record is None:
+        return Response(
+            {"code": "OTP_NOT_FOUND", "message": "No active OTP found for this email. Please request a new one."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if record.is_expired:
+        return Response(
+            {"code": "OTP_EXPIRED", "message": "This OTP has expired. Please request a new one."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if record.attempts >= record.max_attempts:
+        return Response(
+            {"code": "OTP_MAX_ATTEMPTS", "message": "Too many incorrect attempts. Please request a new OTP."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not check_password(otp_code, record.code_hash):
+        record.attempts += 1
+        record.save(update_fields=["attempts", "updated_at"])
+        return Response(
+            {
+                "code": "OTP_INVALID",
+                "message": "Incorrect OTP. Please try again.",
+                "attempts_remaining": max(0, record.max_attempts - record.attempts),
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    with transaction.atomic():
+        record.consumed_at = timezone.now()
+        record.save(update_fields=["consumed_at", "updated_at"])
+        # Customers are identified ONLY by CustomerProfile.email (set here, after proving
+        # inbox access) so a staff/admin user who happens to share the address is never
+        # reachable through the customer OTP flow.
+        profile = CustomerProfile.objects.select_related("user").filter(email=email).first()
+        is_new_user = profile is None
+        if is_new_user:
+            user = User.objects.create(username=f"email_{uuid.uuid4().hex}", email=email)
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
+            profile = CustomerProfile.objects.create(user=user, email=email)
+        else:
+            user = profile.user
+
+    refresh = RefreshToken.for_user(user)
+    guest_item_count = _guest_cart_item_count(request.headers.get("X-Guest-Id") or request.data.get("guest_id"))
+    return Response(
+        {
+            "access": str(refresh.access_token),
+            "refresh": str(refresh),
+            "is_new_user": is_new_user,
+            "user": UserProfileSerializer(user).data,
+            "has_guest_cart": guest_item_count > 0,
+            "guest_cart_item_count": guest_item_count,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
 class OTPVerifyView(APIView):
     """
     POST /api/v1/auth/otp/verify/
@@ -155,6 +272,8 @@ class OTPVerifyView(APIView):
     def post(self, request):
         serializer = OTPVerifySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if "email" in serializer.validated_data:
+            return _email_otp_verify(request, serializer.validated_data["email"], serializer.validated_data["otp"])
         phone_number = serializer.validated_data["phone_number"]
         otp_code = serializer.validated_data["otp"]
 

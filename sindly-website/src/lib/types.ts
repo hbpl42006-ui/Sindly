@@ -24,8 +24,9 @@ export interface Cart {
 }
 export interface CartMergeSummary { merchant_id: number | null; merchant_name: string; item_count: number; total_quantity: number }
 export interface UserProfile {
-  id: number; phone_number: string; phone_verified: boolean; first_name: string; last_name: string; email: string;
+  id: number; phone_number: string; phone_verified: boolean; email_verified?: boolean; first_name: string; last_name: string; email: string;
 }
+export interface EmailOtpRequestResponse { email: string; expires_in_seconds: number; resend_cooldown_seconds: number; message: string }
 export interface OtpRequestResponse { phone_number: string; expires_in_seconds: number; resend_cooldown_seconds: number; message: string }
 export interface OtpVerifyResponse {
   access: string; refresh: string; is_new_user: boolean; user: UserProfile; has_guest_cart: boolean; guest_cart_item_count: number;

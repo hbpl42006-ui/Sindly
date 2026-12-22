@@ -1,5 +1,6 @@
 import { apiClient } from "./client";
 import {
+  EmailOtpRequestResponse,
   OtpRequestResponse,
   OtpVerifyResponse,
   UserProfile,
@@ -37,5 +38,23 @@ export async function updateProfile(
   payload: Partial<Pick<UserProfile, "first_name" | "last_name" | "email">>
 ): Promise<UserProfile> {
   const { data } = await apiClient.patch<UserProfile>("auth/me/", payload);
+  return data;
+}
+
+// ---- Email OTP (current login channel while SMS/DLT is pending). The phone functions above are
+// kept so switching back to SMS later is a one-line change in AuthContext.
+export async function requestEmailOtp(email: string): Promise<EmailOtpRequestResponse> {
+  const { data } = await apiClient.post<EmailOtpRequestResponse>("auth/otp/request/", { email });
+  return data;
+}
+
+export async function verifyEmailOtp(
+  email: string,
+  otp: string,
+  guestId?: string | null
+): Promise<OtpVerifyResponse> {
+  const payload: Record<string, string> = { email, otp };
+  if (guestId) payload.guest_id = guestId;
+  const { data } = await apiClient.post<OtpVerifyResponse>("auth/otp/verify/", payload);
   return data;
 }

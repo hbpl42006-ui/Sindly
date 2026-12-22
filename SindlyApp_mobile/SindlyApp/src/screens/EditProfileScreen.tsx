@@ -53,9 +53,9 @@ export function EditProfileScreen({ navigation }: Props) {
     >
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.card}>
-          <Text style={styles.label}>Verified phone</Text>
+          <Text style={styles.label}>{user?.phone_number ? "Verified phone" : "Verified email"}</Text>
           <View style={styles.readOnlyBox}>
-            <Text style={styles.readOnlyText}>{user?.phone_number}</Text>
+            <Text style={styles.readOnlyText}>{user?.phone_number || user?.email}</Text>
           </View>
 
           <Text style={styles.label}>First name</Text>

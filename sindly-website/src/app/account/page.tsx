@@ -46,7 +46,7 @@ function Account() {
     <div className="mx-auto max-w-2xl space-y-3">
       <section className="flex items-center gap-4 rounded-card bg-white p-5 shadow-card">
         <Avatar name={name} className="h-16 w-16 rounded-full" text="text-xl" />
-        <div className="min-w-0 flex-1"><p className="truncate text-xl font-extrabold">{name}</p><p className="text-sm text-ink-soft">{user.phone_number}{user.phone_verified ? " · Verified" : ""}</p>{user.email && <p className="truncate text-xs text-ink-soft">{user.email}</p>}</div>
+        <div className="min-w-0 flex-1"><p className="truncate text-xl font-extrabold">{name}</p><p className="text-sm text-ink-soft">{user.phone_number || user.email}{user.phone_verified || user.email_verified ? " · Verified" : ""}</p>{user.phone_number && user.email && <p className="truncate text-xs text-ink-soft">{user.email}</p>}</div>
         <button onClick={() => setEditing((e) => !e)} className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand" aria-label="Edit profile"><Pencil size={18} /></button>
       </section>
 

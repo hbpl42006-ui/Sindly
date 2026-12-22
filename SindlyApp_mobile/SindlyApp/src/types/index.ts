@@ -117,9 +117,17 @@ export interface UserProfile {
   id: number;
   phone_number: string;
   phone_verified: boolean;
+  email_verified?: boolean;
   first_name: string;
   last_name: string;
   email: string;
+}
+
+export interface EmailOtpRequestResponse {
+  email: string;
+  expires_in_seconds: number;
+  resend_cooldown_seconds: number;
+  message: string;
 }
 
 export interface OtpRequestResponse {

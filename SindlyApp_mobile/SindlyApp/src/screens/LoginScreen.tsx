@@ -24,9 +24,9 @@ export function LoginScreen({ navigation }: Props) {
   const { requestOtp, verifyOtpAndLogin } = useAuth();
   const { mergeAfterLogin } = useCart();
 
-  const [step, setStep] = useState<"phone" | "otp">("phone");
-  const [phone, setPhone] = useState("");
-  const [normalizedPhone, setNormalizedPhone] = useState("");
+  const [step, setStep] = useState<"email" | "otp">("email");
+  const [email, setEmail] = useState("");
+  const [normalizedEmail, setNormalizedEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -40,15 +40,15 @@ export function LoginScreen({ navigation }: Props) {
 
   const handleSendOtp = async () => {
     setError(null);
-    const cleaned = phone.trim();
-    if (!cleaned) {
-      setError("Please enter your mobile number.");
+    const cleaned = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      setError("Please enter a valid email address.");
       return;
     }
     setSubmitting(true);
     try {
       const res = await requestOtp(cleaned);
-      setNormalizedPhone(res.phone_number);
+      setNormalizedEmail(res.email);
       setCooldown(res.resend_cooldown_seconds);
       setOtp("");
       setStep("otp");
@@ -111,7 +111,7 @@ export function LoginScreen({ navigation }: Props) {
 
     setSubmitting(true);
     try {
-      const loginRes = await verifyOtpAndLogin(normalizedPhone || phone.trim(), cleanedOtp);
+      const loginRes = await verifyOtpAndLogin(normalizedEmail || email.trim().toLowerCase(), cleanedOtp);
 
       if (loginRes.hasGuestCart) {
         try {
@@ -158,30 +158,29 @@ export function LoginScreen({ navigation }: Props) {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.card}>
-          {step === "phone" ? (
+          {step === "email" ? (
             <>
               <Text style={styles.title}>Login or Sign up</Text>
               <Text style={styles.subtitle}>
-                Enter your mobile number to receive a 6-digit OTP.
+                Enter your email address to receive a 6-digit OTP.
               </Text>
 
-              <Text style={styles.label}>Mobile number</Text>
-              <View style={styles.phoneRow}>
-                <View style={styles.prefixBox}>
-                  <Text style={styles.prefixText}>+91</Text>
-                </View>
-                <TextInput
-                  style={[styles.input, styles.phoneInput]}
-                  placeholder="98765 43210"
-                  placeholderTextColor={colors.muted}
-                  keyboardType="phone-pad"
-                  maxLength={15}
-                  value={phone}
-                  onChangeText={setPhone}
-                  editable={!submitting}
-                  autoFocus
-                />
-              </View>
+              <Text style={styles.label}>Email address</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="you@example.com"
+                placeholderTextColor={colors.muted}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                value={email}
+                onChangeText={setEmail}
+                editable={!submitting}
+                onSubmitEditing={handleSendOtp}
+                autoFocus
+              />
 
               {error && <Text style={styles.errorText}>{error}</Text>}
 
@@ -201,11 +200,11 @@ export function LoginScreen({ navigation }: Props) {
             <>
               <Text style={styles.title}>Verify OTP</Text>
               <Text style={styles.subtitle}>
-                Enter the 6-digit code sent to{" "}
-                <Text style={styles.bold}>{normalizedPhone}</Text>.
+                OTP sent to your email. Enter the 6-digit code sent to{" "}
+                <Text style={styles.bold}>{normalizedEmail}</Text>.
               </Text>
               <Text style={styles.devHint}>
-                Dev mode: check your Django backend terminal for the OTP code.
+                Can&apos;t find it? Check your spam or promotions folder.
               </Text>
 
               <Text style={styles.label}>6-digit OTP</Text>
@@ -238,12 +237,12 @@ export function LoginScreen({ navigation }: Props) {
               <View style={styles.footerRow}>
                 <TouchableOpacity
                   onPress={() => {
-                    setStep("phone");
+                    setStep("email");
                     setError(null);
                     setOtp("");
                   }}
                 >
-                  <Text style={styles.linkText}>Change number</Text>
+                  <Text style={styles.linkText}>Change email</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
