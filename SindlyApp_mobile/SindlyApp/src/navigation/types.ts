@@ -29,5 +29,6 @@ export type AccountStackParamList = {
 export type RootTabParamList = {
   HomeTab: undefined;
   CartTab: undefined;
+  OrdersTab: undefined;
   AccountTab: undefined;
 };

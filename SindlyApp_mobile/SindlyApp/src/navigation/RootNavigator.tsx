@@ -36,6 +36,7 @@ import {
 const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 const CartStack = createNativeStackNavigator<CartStackParamList>();
 const AccountStack = createNativeStackNavigator<AccountStackParamList>();
+const OrdersStack = createNativeStackNavigator<AccountStackParamList>();
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
 const stackScreenOptions = {
@@ -124,6 +125,15 @@ function CartStackNavigator() {
         options={{ title: "Order Placed", headerBackVisible: false }}
       />
     </CartStack.Navigator>
+  );
+}
+
+function OrdersStackNavigator() {
+  return (
+    <OrdersStack.Navigator screenOptions={stackScreenOptions}>
+      <OrdersStack.Screen name="Orders" component={OrderHistoryScreen} options={{ title: "My Orders" }} />
+      <OrdersStack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ title: "Order Details" }} />
+    </OrdersStack.Navigator>
   );
 }
 
@@ -226,6 +236,16 @@ export function RootNavigator() {
             title: "Cart",
             tabBarIcon: ({ color, size, focused }) => (
               <CartBadgeIcon color={color} size={size} focused={focused} />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="OrdersTab"
+          component={OrdersStackNavigator}
+          options={{
+            title: "My Orders",
+            tabBarIcon: ({ color, size, focused }) => (
+              <Ionicons name={focused ? "receipt" : "receipt-outline"} size={size} color={color} />
             ),
           }}
         />
