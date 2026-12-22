@@ -17,6 +17,7 @@ import { InitialsAvatar } from "../components/InitialsAvatar";
 import { LoadingView } from "../components/StateView";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import { useMerchant } from "../merchant/MerchantContext";
 import { AccountStackParamList } from "../navigation/types";
 import { colors, radius, shadow, spacing, typography } from "../theme/colors";
 import { CustomerAddress } from "../types";
@@ -25,6 +26,7 @@ type Props = NativeStackScreenProps<AccountStackParamList, "AccountHome">;
 
 export function AccountScreen({ navigation }: Props) {
   const { user, isAuthenticated, loading, logout } = useAuth();
+  const { openLogin: openMerchantLogin } = useMerchant();
   const { cart } = useCart();
   const [defaultAddress, setDefaultAddress] = useState<CustomerAddress | null>(null);
   const [addressCount, setAddressCount] = useState(0);
@@ -90,14 +92,14 @@ export function AccountScreen({ navigation }: Props) {
           <View style={styles.heroIcon}><Ionicons name="person" size={32} color={colors.primary} /></View>
           <Text style={styles.heroTitle}>Welcome to Sindly</Text>
           <Text style={styles.heroSubtitle}>
-            Sign in with your phone number to save delivery addresses, sync your
+            Sign in with your email to save delivery addresses, sync your
             cart across sessions, and get ready for faster checkout.
           </Text>
           <TouchableOpacity
             style={styles.primaryButton}
             onPress={() => navigation.navigate("Login")}
           >
-            <Text style={styles.primaryButtonText}>Login with Phone</Text>
+            <Text style={styles.primaryButtonText}>Login with Email</Text>
           </TouchableOpacity>
         </View>
 
@@ -110,6 +112,13 @@ export function AccountScreen({ navigation }: Props) {
               : "Items you add to your cart will be kept when you log in."}
           </Text>
         </View>
+
+      <TouchableOpacity
+        style={{ alignItems: "center", paddingVertical: spacing.lg }}
+        onPress={openMerchantLogin}
+      >
+        <Text style={{ color: colors.primary, fontWeight: "700" }}>Store owner? Merchant login →</Text>
+      </TouchableOpacity>
       </ScrollView>
     );
   }
@@ -206,6 +215,13 @@ export function AccountScreen({ navigation }: Props) {
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
         <Ionicons name="log-out-outline" size={20} color={colors.danger} />
         <Text style={styles.logoutText}>Log out</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={{ alignItems: "center", paddingVertical: spacing.lg }}
+        onPress={openMerchantLogin}
+      >
+        <Text style={{ color: colors.primary, fontWeight: "700" }}>Store owner? Merchant login →</Text>
       </TouchableOpacity>
     </ScrollView>
   );

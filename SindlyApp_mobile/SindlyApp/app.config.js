@@ -37,7 +37,8 @@ module.exports = () => ({
       }
     },
     "plugins": [
-        "expo-secure-store"
+        "expo-secure-store",
+        ["expo-image-picker", { "photosPermission": "Sindly needs access to your photos so you can add product pictures.", "cameraPermission": "Sindly needs the camera so you can photograph your products." }]
     ]
 },
 });

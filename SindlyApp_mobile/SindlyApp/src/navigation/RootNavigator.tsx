@@ -19,6 +19,9 @@ import { OrderDetailScreen } from "../screens/OrderDetailScreen";
 import { OrderHistoryScreen } from "../screens/OrderHistoryScreen";
 import { ProductDetailsScreen } from "../screens/ProductDetailsScreen";
 import { SearchScreen } from "../screens/SearchScreen";
+import { MerchantNavigator } from "../merchant/MerchantNavigator";
+import { useMerchant } from "../merchant/MerchantContext";
+import { MerchantLoginScreen } from "../merchant/screens/MerchantLoginScreen";
 import { colors } from "../theme/colors";
 import {
   AccountStackParamList,
@@ -166,6 +169,11 @@ function AccountStackNavigator() {
 }
 
 export function RootNavigator() {
+  const { staff, ready, loginOpen } = useMerchant();
+  if (!ready) return null;
+  // Merchant mode: a signed-in store owner/staff gets the store-management app.
+  if (staff) return <MerchantNavigator />;
+  if (loginOpen) return <MerchantLoginScreen />;
   return (
     <NavigationContainer>
       <Tab.Navigator
