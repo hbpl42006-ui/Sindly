@@ -1,4 +1,5 @@
 "use client";
+import { MERCHANT_PORTAL_URL } from "@/lib/config";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Spinner } from "@/components/ui";
@@ -71,6 +72,7 @@ export function LoginForm() {
           </div>
         </form>
       )}
+      <p className="mt-4 text-center text-sm"><a href={MERCHANT_PORTAL_URL} className="font-semibold text-brand hover:underline">Store owner? Merchant login →</a></p>
       <p className="mt-6 text-center text-xs text-muted">By continuing you agree to our <a href="/terms" className="underline">Terms</a> and <a href="/privacy" className="underline">Privacy Policy</a>.</p>
     </div>
   );

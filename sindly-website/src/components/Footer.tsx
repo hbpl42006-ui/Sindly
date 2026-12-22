@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CITIES, SUPPORT_EMAIL } from "@/lib/config";
+import { CITIES, MERCHANT_PORTAL_URL, SUPPORT_EMAIL } from "@/lib/config";
 
 export function Footer() {
   const col = "space-y-2 text-sm text-ink-soft";
@@ -24,6 +24,7 @@ export function Footer() {
           <ul className={col}>
             <li><Link href="/about" className="hover:text-brand">About Sindly</Link></li>
             <li><Link href="/contact" className="hover:text-brand">Contact us</Link></li>
+            <li><a href={MERCHANT_PORTAL_URL} className="hover:text-brand">Merchant login</a></li>
           </ul>
         </div>
         <div>
