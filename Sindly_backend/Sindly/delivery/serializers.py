@@ -1,3 +1,4 @@
+from accounts.serializers import _exactly_one_identifier, _normalize_email
 from accounts.utils import normalize_phone_number
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
@@ -6,8 +7,17 @@ from .models import DeliveryAssignment, Rider
 
 
 class RiderLoginSerializer(serializers.Serializer):
-    phone_number = serializers.CharField(max_length=20)
+    """Rider logs in with the OTP emailed to the address on their account (or, legacy, a phone OTP)."""
+
+    phone_number = serializers.CharField(max_length=20, required=False)
+    email = serializers.CharField(max_length=254, required=False)
     otp = serializers.CharField(min_length=4, max_length=8)
+
+    def validate_email(self, value):
+        return _normalize_email(value)
+
+    def validate(self, attrs):
+        return _exactly_one_identifier(attrs)
 
     def validate_phone_number(self, value):
         try:

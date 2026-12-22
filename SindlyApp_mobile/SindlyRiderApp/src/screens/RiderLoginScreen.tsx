@@ -13,9 +13,8 @@ import { colors, radius, spacing, typography } from "../theme/colors";
 
 export function RiderLoginScreen() {
   const { loginWithOtp } = useRiderAuth();
-  const [step, setStep] = useState<"phone" | "otp">("phone");
-  const [phone, setPhone] = useState("9876500001");
-  const [normalizedPhone, setNormalizedPhone] = useState("");
+  const [step, setStep] = useState<"email" | "otp">("email");
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,8 +23,7 @@ export function RiderLoginScreen() {
     setError(null);
     setLoading(true);
     try {
-      const res = await requestRiderOtp(phone.trim());
-      setNormalizedPhone(res.phone_number);
+      await requestRiderOtp(email.trim().toLowerCase());
       setStep("otp");
     } catch (e: any) {
       setError(e?.response?.data?.message || "Could not send OTP.");
@@ -38,7 +36,7 @@ export function RiderLoginScreen() {
     setError(null);
     setLoading(true);
     try {
-      await loginWithOtp(normalizedPhone || phone.trim(), otp.trim());
+      await loginWithOtp(email.trim().toLowerCase(), otp.trim());
     } catch (e: any) {
       setError(e?.response?.data?.message || "Login failed. Check OTP.");
     } finally {
@@ -51,21 +49,23 @@ export function RiderLoginScreen() {
       <View style={styles.card}>
         <Text style={styles.brand}>Sindly Rider</Text>
         <Text style={styles.title}>
-          {step === "phone" ? "Partner Login" : "Verify OTP"}
+          {step === "email" ? "Partner Login" : "Verify OTP"}
         </Text>
         <Text style={styles.subtitle}>
-          {step === "phone"
-            ? "Demo rider phones: 9876500001 or 9876500002"
-            : `Enter the 6-digit OTP printed in Django terminal for ${normalizedPhone}`}
+          {step === "email"
+            ? "Enter the email address registered for your rider account. We will send you a 6-digit code."
+            : `Enter the 6-digit code we emailed to ${email.trim().toLowerCase()}. Check spam if you don't see it.`}
         </Text>
 
-        {step === "phone" ? (
+        {step === "email" ? (
           <TextInput
             style={styles.input}
-            placeholder="9876500001"
-            keyboardType="phone-pad"
-            value={phone}
-            onChangeText={setPhone}
+            placeholder="you@example.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            value={email}
+            onChangeText={setEmail}
           />
         ) : (
           <TextInput
@@ -83,16 +83,21 @@ export function RiderLoginScreen() {
         <TouchableOpacity
           style={styles.button}
           disabled={loading}
-          onPress={step === "phone" ? handleRequestOtp : handleVerify}
+          onPress={step === "email" ? handleRequestOtp : handleVerify}
         >
           {loading ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text style={styles.buttonText}>
-              {step === "phone" ? "Send OTP" : "Verify & Go to Duty"}
+              {step === "email" ? "Send OTP" : "Verify & Go to Duty"}
             </Text>
           )}
         </TouchableOpacity>
+        {step === "otp" && (
+          <TouchableOpacity disabled={loading} onPress={() => { setOtp(""); setError(null); setStep("email"); }}>
+            <Text style={styles.link}>Use a different email</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -142,5 +147,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: spacing.lg,
   },
+  link: { ...typography.caption, color: colors.primary, textAlign: "center", marginTop: spacing.md, fontWeight: "700" },
   buttonText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
 });

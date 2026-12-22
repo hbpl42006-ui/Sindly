@@ -14,7 +14,7 @@ import { RiderProfile } from "../types";
 interface RiderAuthContextValue {
   rider: RiderProfile | null;
   loading: boolean;
-  loginWithOtp: (phone: string, otp: string) => Promise<void>;
+  loginWithOtp: (email: string, otp: string) => Promise<void>;
   toggleDuty: (isOnline: boolean) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -42,8 +42,8 @@ export function RiderAuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  const loginWithOtp = useCallback(async (phone: string, otp: string) => {
-    const res = await verifyRiderLogin(phone, otp);
+  const loginWithOtp = useCallback(async (email: string, otp: string) => {
+    const res = await verifyRiderLogin(email, otp);
     await saveRiderTokens(res.access, res.refresh);
     setRider(res.rider);
   }, []);

@@ -1,19 +1,22 @@
 import { riderApi } from "./client";
 import { DeliveryAssignment, RiderProfile } from "../types";
 
-export async function requestRiderOtp(phoneNumber: string) {
-  const { data } = await riderApi.post("auth/otp/request/", {
-    phone_number: phoneNumber,
-  });
-  return data as { phone_number: string; resend_cooldown_seconds: number };
+// Login is by email OTP: the code is sent to the email address saved on the rider's account.
+export async function requestRiderOtp(email: string) {
+  const { data } = await riderApi.post(
+    "auth/otp/request/",
+    { email },
+    { timeout: 30000 } // sending the email can take a few seconds
+  );
+  return data as { email: string; resend_cooldown_seconds: number };
 }
 
-export async function verifyRiderLogin(phoneNumber: string, otp: string) {
+export async function verifyRiderLogin(email: string, otp: string) {
   const { data } = await riderApi.post<{
     access: string;
     refresh: string;
     rider: RiderProfile;
-  }>("rider/auth/login/", { phone_number: phoneNumber, otp });
+  }>("rider/auth/login/", { email, otp }, { timeout: 30000 });
   return data;
 }
 

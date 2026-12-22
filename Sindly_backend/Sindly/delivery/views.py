@@ -1,4 +1,4 @@
-from accounts.models import PhoneOTP
+from accounts.models import EmailOTP, PhoneOTP
 from django.contrib.auth.hashers import check_password
 from django.db import transaction
 from django.utils import timezone
@@ -55,14 +55,22 @@ class RiderLoginView(APIView):
     def post(self, request):
         serializer = RiderLoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        phone_number = serializer.validated_data["phone_number"]
+        email = serializer.validated_data.get("email")
+        phone_number = serializer.validated_data.get("phone_number")
         otp_code = serializer.validated_data["otp"]
 
-        record = (
-            PhoneOTP.objects.filter(phone_number=phone_number, consumed_at__isnull=True)
-            .order_by("-created_at")
-            .first()
-        )
+        if email:
+            record = (
+                EmailOTP.objects.filter(email=email, consumed_at__isnull=True)
+                .order_by("-created_at")
+                .first()
+            )
+        else:
+            record = (
+                PhoneOTP.objects.filter(phone_number=phone_number, consumed_at__isnull=True)
+                .order_by("-created_at")
+                .first()
+            )
         if record is None:
             return Response(
                 {
@@ -92,16 +100,17 @@ class RiderLoginView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        riders = Rider.objects.select_related("user", "zone")
         rider = (
-            Rider.objects.select_related("user", "zone")
-            .filter(phone_number=phone_number)
-            .first()
+            riders.filter(user__email__iexact=email).first()
+            if email
+            else riders.filter(phone_number=phone_number).first()
         )
         if rider is None:
             return Response(
                 {
                     "code": "RIDER_NOT_FOUND",
-                    "message": "No delivery partner account found for this phone number.",
+                    "message": "No delivery partner account found for this email." if email else "No delivery partner account found for this phone number.",
                 },
                 status=status.HTTP_403_FORBIDDEN,
             )
