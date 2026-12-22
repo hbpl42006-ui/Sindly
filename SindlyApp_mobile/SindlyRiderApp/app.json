@@ -20,6 +20,7 @@
     },
     "plugins": [
       "expo-secure-store",
+      "@maplibre/maplibre-react-native",
       [
         "expo-location",
         {

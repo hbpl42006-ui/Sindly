@@ -14,6 +14,7 @@ import {
   fetchAssignments,
   updateAssignmentStatus,
 } from "../api/rider";
+import { DeliveryMap, toPoint } from "../components/DeliveryMap";
 import { useRiderAuth } from "../context/RiderAuthContext";
 import { useLocationPing } from "../hooks/useLocationPing";
 import { colors, radius, spacing, typography } from "../theme/colors";
@@ -149,6 +150,13 @@ export function RiderHomeScreen() {
               {a.items_count} item(s) · ₹{a.total_amount} ·{" "}
               {a.payment_method.toUpperCase()}
             </Text>
+
+            {(a.status === "accepted" || a.status === "picked_up" || a.status === "assigned") && (
+              <DeliveryMap
+                store={toPoint(a.merchant_latitude, a.merchant_longitude)}
+                customer={toPoint(a.customer_latitude, a.customer_longitude)}
+              />
+            )}
 
             <View style={styles.addressBlock}>
               <Text style={styles.addrTitle}>Pickup: {a.merchant_name}</Text>
