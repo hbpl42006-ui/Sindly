@@ -99,6 +99,7 @@ export function Footer() {
             ["/privacy", "Privacy Policy"],
             ["/terms", "Terms & Conditions"],
             ["/shipping", "Shipping & Delivery"],
+            ["/areas-we-serve", "Areas We Serve"],
             ["/refund", "Refund & Cancellation"],
           ].map(([href, label]) => (
             <li key={href}><Link href={href} className={link}><FileText size={14} className="shrink-0 text-brand-light/80" />{label}</Link></li>

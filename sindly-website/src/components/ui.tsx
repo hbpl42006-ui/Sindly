@@ -10,7 +10,7 @@ export function Avatar({ name, url, className = "", hint }: { name: string; url?
   const [failed, setFailed] = useState(false);
   if (url && !failed) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt={name} loading="lazy" onError={() => setFailed(true)} className={`object-cover ${className}`} />;
+    return <img src={url} alt={`${name} - Sindly grocery delivery`} loading="lazy" onError={() => setFailed(true)} className={`object-cover ${className}`} />;
   }
   // No photo yet: a soft category-tinted illustration instead of initials.
   return <KindArt kind={kindFor(hint, name)} className={className} />;

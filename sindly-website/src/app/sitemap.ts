@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { API_BASE, SITE_URL } from "@/lib/config";
+import { AREAS, AREA_PATH } from "@/lib/areas";
 
 // Rebuilt at most hourly; if the API is unreachable at build/revalidate time we still serve the static pages.
 export const revalidate = 3600;
@@ -9,6 +10,8 @@ const MAX_URLS = 50000; // sitemap protocol limit per file
 const STATIC: { path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" }[] = [
   { path: "", priority: 1, changeFrequency: "daily" },
   { path: "/search", priority: 0.6, changeFrequency: "daily" },
+  { path: "/areas-we-serve", priority: 0.8, changeFrequency: "monthly" },
+  ...AREAS.map((a) => ({ path: AREA_PATH(a.slug), priority: 0.8, changeFrequency: "monthly" as const })),
   { path: "/about", priority: 0.5, changeFrequency: "monthly" },
   { path: "/contact", priority: 0.5, changeFrequency: "monthly" },
   { path: "/help", priority: 0.5, changeFrequency: "monthly" },
