@@ -94,8 +94,17 @@ class CacheTests(TestCase):
         cache.set("k", {"a": 1}, 30)
         self.assertEqual(cache.get("k"), {"a": 1})
 
+    def _stock(self, category, n):
+        """A category is only listed to customers once it has an active product."""
+        from catalog.models import Product
+        from merchants.models import Merchant, ServiceZone
+
+        zone, _ = ServiceZone.objects.get_or_create(name="Z", city="Lucknow", defaults={"pincodes": ["226001"]})
+        m, _ = Merchant.objects.get_or_create(slug="m", defaults={"name": "M", "zone": zone})
+        Product.objects.create(merchant=m, category=category, name=f"P{n}", slug=f"p{n}")
+
     def test_categories_served_from_cache_and_invalidated_on_change(self):
-        Category.objects.create(name="Grocery", slug="grocery")
+        self._stock(Category.objects.create(name="Grocery", slug="grocery"), 1)
         first = self.client.get("/api/v1/categories/").json()
         self.assertEqual(len(first["results"]), 1)
 
@@ -103,9 +112,13 @@ class CacheTests(TestCase):
         Category.objects.bulk_create([Category(name="Hidden", slug="hidden")])
         self.assertEqual(len(self.client.get("/api/v1/categories/").json()["results"]), 1)
 
-        # A normal save() fires the signal -> version bump -> fresh data (both rows).
-        Category.objects.create(name="Snacks", slug="snacks")
-        self.assertEqual(len(self.client.get("/api/v1/categories/").json()["results"]), 3)
+        # A normal save() fires the signal -> version bump -> fresh data.
+        self._stock(Category.objects.create(name="Snacks", slug="snacks"), 2)
+        self.assertEqual(len(self.client.get("/api/v1/categories/").json()["results"]), 2)
+
+    def test_empty_categories_hidden_from_customers(self):
+        Category.objects.create(name="Biryani", slug="biryani")  # no products yet
+        self.assertEqual(self.client.get("/api/v1/categories/").json()["results"], [])
 
     def test_announcements_cached_and_invalidated(self):
         Announcement.objects.create(title="A", message="m")

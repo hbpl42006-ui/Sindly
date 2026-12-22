@@ -15,7 +15,11 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     """GET /api/v1/categories/"""
 
     serializer_class = CategorySerializer
-    queryset = Category.objects.filter(is_active=True)
+    # Customers only see categories that actually have something to buy, so the
+    # long list merchants can pick from doesn't show up as empty chips.
+    queryset = Category.objects.filter(
+        is_active=True, products__is_active=True, products__merchant__status="active"
+    ).distinct()
 
     def list(self, request, *args, **kwargs):
         # Read-mostly: cached per URL; invalidated by Category save/delete signals.
