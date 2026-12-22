@@ -1,6 +1,6 @@
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, BackHandler, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, BackHandler, Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { fetchOrderDetail, fetchPaymentStatus } from "../api/orders";
 import { useCart } from "../context/CartContext";
@@ -12,6 +12,26 @@ type Props = NativeStackScreenProps<CartStackParamList, "OnlinePayment">;
 const RETURN_MARKER = "/payments/cashfree/return/";
 const POLL_MS = 2000;
 const POLL_MAX = 30; // ~60s, backend also reconciles with Cashfree on each poll
+
+/** Opens UPI / wallet app links (upi://, phonepe://, tez://, paytmmp://, intent://) in the installed app. */
+async function openExternalApp(url: string) {
+  let target = url;
+  if (url.startsWith("intent:")) {
+    // intent://<path>#Intent;scheme=upi;package=...;end  ->  upi://<path>
+    const scheme = /;scheme=([^;]+);/.exec(url)?.[1];
+    const fallback = /S\.browser_fallback_url=([^;]+)/.exec(url)?.[1];
+    const body = url.slice("intent://".length).split("#Intent")[0];
+    target = scheme ? `${scheme}://${body}` : fallback ? decodeURIComponent(fallback) : url;
+  }
+  try {
+    await Linking.openURL(target);
+  } catch {
+    Alert.alert(
+      "App not found",
+      "We could not open that payment app. Please pick another option such as another UPI app, UPI ID or card."
+    );
+  }
+}
 
 function checkoutHtml(sessionId: string, mode: "sandbox" | "production") {
   return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -58,6 +78,26 @@ export function OnlinePaymentScreen({ navigation, route }: Props) {
       setVerifying(false);
       finishing.current = false;
     }
+  }, [navigation, order.id, refreshCart]);
+
+  // Coming back from PhonePe / GPay etc.: check once whether the payment already completed.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", async (state) => {
+      if (state !== "active" || finishing.current) return;
+      try {
+        const st = await fetchPaymentStatus(order.id);
+        if (!st.is_final) return;
+        if (st.payment_status === "paid") {
+          navigation.replace("OrderConfirmation", { order: await fetchOrderDetail(order.id) });
+        } else {
+          await refreshCart();
+          setFailed("Payment was not completed. Your cart is saved — you can try again.");
+        }
+      } catch {
+        /* keep the checkout page open */
+      }
+    });
+    return () => sub.remove();
   }, [navigation, order.id, refreshCart]);
 
   useEffect(() => {
@@ -111,8 +151,10 @@ export function OnlinePaymentScreen({ navigation, route }: Props) {
           verify();
           return false;
         }
-        // UPI intent / app deep links are handed to the OS by the SDK page; keep http(s) inside.
-        return req.url.startsWith("http") || req.url.startsWith("about:");
+        // Web pages stay inside the WebView; UPI / app deep links open the installed app.
+        if (/^(https?:|about:|data:|blob:)/i.test(req.url)) return true;
+        openExternalApp(req.url);
+        return false;
       }}
       onNavigationStateChange={(nav) => {
         if (nav.url.includes(RETURN_MARKER)) verify();
