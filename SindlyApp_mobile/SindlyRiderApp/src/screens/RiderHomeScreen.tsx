@@ -27,11 +27,9 @@ export function RiderHomeScreen() {
 
   const activeAssignment = assignments[0] ?? null;
 
-  // Send periodic GPS ping every 45s while online with an active assignment
-  useLocationPing(
-    Boolean(rider?.is_online && activeAssignment),
-    activeAssignment?.id
-  );
+  // Share live GPS (every ~6s) ONLY while a delivery is picked up / out for delivery.
+  const inTransit = assignments.find((a) => a.status === "picked_up") ?? null;
+  useLocationPing(Boolean(rider?.is_online && inTransit), inTransit?.id);
 
   const load = useCallback(async () => {
     try {

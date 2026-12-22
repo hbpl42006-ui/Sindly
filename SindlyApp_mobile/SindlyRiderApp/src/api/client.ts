@@ -1,7 +1,9 @@
 import axios from "axios";
 import * as SecureStore from "expo-secure-store";
 
-export const API_BASE_URL = "http://10.159.109.220:8000/api/v1/";
+// Set EXPO_PUBLIC_API_BASE_URL per build profile (see eas.json); production by default.
+export const API_BASE_URL =
+  process.env.EXPO_PUBLIC_API_BASE_URL || "https://api.sindly.store/api/v1/";
 
 const ACCESS_KEY = "sindly.rider.access";
 const REFRESH_KEY = "sindly.rider.refresh";

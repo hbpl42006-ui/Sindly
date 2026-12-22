@@ -15,7 +15,14 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-location"
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Sindly Rider shares your live location with the customer while you deliver an order.",
+          "isAndroidForegroundServiceEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ]
     ]
   }
 }

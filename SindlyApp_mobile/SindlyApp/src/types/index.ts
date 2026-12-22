@@ -253,6 +253,9 @@ export interface OrderDetail {
   order_number: string;
   merchant: number;
   merchant_name_snapshot: string;
+  store_latitude?: number | null;
+  store_longitude?: number | null;
+  rider_location?: { lat: number; lng: number; updated_at: string | null } | null;
   status: OrderStatus;
   payment_method: PaymentMethod;
   payment_status: PaymentStatus;

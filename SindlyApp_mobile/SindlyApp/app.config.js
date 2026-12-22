@@ -38,6 +38,8 @@ module.exports = () => ({
     },
     "plugins": [
         "expo-secure-store",
+        "@maplibre/maplibre-react-native",
+        ["expo-location", { "locationWhenInUsePermission": "Sindly uses your location to pin your delivery address on the map so the rider can find you." }],
         ["expo-image-picker", { "photosPermission": "Sindly needs access to your photos so you can add product pictures.", "cameraPermission": "Sindly needs the camera so you can photograph your products." }]
     ]
 },

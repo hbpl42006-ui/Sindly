@@ -1,4 +1,5 @@
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import * as Location from "expo-location";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
@@ -41,6 +42,27 @@ export function AddressFormScreen({ route, navigation }: Props) {
   const [pincode, setPincode] = useState(existing?.pincode ?? "");
   const [latitude, setLatitude] = useState(existing?.latitude ?? "");
   const [longitude, setLongitude] = useState(existing?.longitude ?? "");
+  const [locating, setLocating] = useState(false);
+
+  // Pin the address on the map (used for the rider's live-tracking screen).
+  const useMyLocation = async () => {
+    setLocating(true);
+    setError(null);
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) {
+        setError("Allow location access to pin this address on the map.");
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setLatitude(pos.coords.latitude.toFixed(6));
+      setLongitude(pos.coords.longitude.toFixed(6));
+    } catch {
+      setError("Could not get your location. Try again outdoors or enter it manually.");
+    } finally {
+      setLocating(false);
+    }
+  };
   const [isDefault, setIsDefault] = useState(existing?.is_default ?? false);
 
   const [zoneStatus, setZoneStatus] = useState<{
@@ -230,6 +252,16 @@ export function AddressFormScreen({ route, navigation }: Props) {
             </Text>
           )}
           <Text style={styles.hint}>Demo active pincodes: 226001, 226002, 226003, 226010, 226016, 226020, 226024</Text>
+
+          <TouchableOpacity
+            style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.primarySoft, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.pill, marginTop: spacing.md, opacity: locating ? 0.6 : 1 }}
+            onPress={useMyLocation}
+            disabled={locating}
+          >
+            <Text style={{ color: colors.primaryDark, fontWeight: "700" }}>
+              {locating ? "Getting location…" : latitude && longitude ? "📍 Location pinned · update" : "📍 Use my current location"}
+            </Text>
+          </TouchableOpacity>
 
           <View style={styles.coordsRow}>
             <View style={styles.coordCol}>

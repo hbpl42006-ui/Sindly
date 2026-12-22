@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, LayoutAnimation, ScrollView, StyleSheet, Text, View } from "react-native";
 import { extractApiError } from "../api/errors";
 import { fetchOrderDetail } from "../api/orders";
+import { LiveTrackingMap } from "../components/LiveTrackingMap";
 import { subscribeToOrder } from "../api/realtimeClient";
 import { ErrorView, LoadingView } from "../components/StateView";
 import { AccountStackParamList } from "../navigation/types";
@@ -180,18 +181,21 @@ export function OrderDetailScreen({ route }: Props) {
         </View>
       </View>
 
-      {liveCoords && (
-        <View style={styles.riderCard}>
-          <View style={styles.riderIcon}>
-            <Ionicons name="navigate" size={20} color={colors.primary} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.bodyBold}>Rider location (live)</Text>
-            <Text style={styles.meta}>
-              {liveCoords.lat.toFixed(4)}, {liveCoords.lng.toFixed(4)}
-            </Text>
-          </View>
-        </View>
+      {/* Live map: only while the order is out for delivery */}
+      {order.status === "out_for_delivery" && (
+        <LiveTrackingMap
+          store={
+            order.store_latitude != null && order.store_longitude != null
+              ? { lat: order.store_latitude, lng: order.store_longitude }
+              : null
+          }
+          customer={
+            order.latitude_snapshot && order.longitude_snapshot
+              ? { lat: Number(order.latitude_snapshot), lng: Number(order.longitude_snapshot) }
+              : null
+          }
+          rider={liveCoords ?? (order.rider_location ? { lat: order.rider_location.lat, lng: order.rider_location.lng } : null)}
+        />
       )}
 
       {/* Vertical Progress Stepper */}

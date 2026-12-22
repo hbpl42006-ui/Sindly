@@ -21,6 +21,13 @@ from .serializers import (
     RiderProfileSerializer,
 )
 from .services import auto_assign_rider
+from .throttles import RiderLocationThrottle
+
+ACTIVE_ASSIGNMENT_STATUSES = (
+    DeliveryAssignment.Status.ASSIGNED,
+    DeliveryAssignment.Status.ACCEPTED,
+    DeliveryAssignment.Status.PICKED_UP,
+)
 
 ALLOWED_ASSIGNMENT_TRANSITIONS = {
     DeliveryAssignment.Status.ASSIGNED: [
@@ -267,9 +274,19 @@ class RiderAssignmentDetailView(APIView):
 
 
 class RiderLocationUpdateView(APIView):
-    """POST /api/v1/rider/location/ — record periodic rider GPS ping."""
+    """
+    POST /api/v1/rider/location/ — record a rider GPS ping and push it live to the customer.
+
+    * Only an approved rider can call it; the assignment must be the rider's own and
+      still active (assigned / accepted / picked up). If `assignment_id` is omitted and
+      the rider has exactly one active delivery, that one is used.
+    * Throttled to one ping per RIDER_LOCATION_MIN_INTERVAL_SECONDS (default 3s) per rider.
+    * Pings for an active delivery are broadcast on the order's WebSocket group as
+      {"type": "rider_location_update", "lat", "lng", "timestamp", ...}.
+    """
 
     permission_classes = [IsApprovedRider]
+    throttle_classes = [RiderLocationThrottle]
 
     def post(self, request):
         serializer = RiderLocationSerializer(data=request.data)
@@ -279,11 +296,24 @@ class RiderLocationUpdateView(APIView):
         lng = serializer.validated_data["longitude"]
         assignment_id = serializer.validated_data.get("assignment_id")
 
+        active = DeliveryAssignment.objects.filter(
+            rider=rider, status__in=ACTIVE_ASSIGNMENT_STATUSES
+        )
         assignment = None
         if assignment_id:
-            assignment = DeliveryAssignment.objects.filter(
-                pk=assignment_id, rider=rider
-            ).first()
+            assignment = active.filter(pk=assignment_id).first()
+            if assignment is None:
+                return Response(
+                    {
+                        "code": "INVALID_ASSIGNMENT",
+                        "message": "No active delivery assignment with this id for you.",
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+        else:
+            candidates = list(active.order_by("-assigned_at")[:2])
+            if len(candidates) == 1:
+                assignment = candidates[0]
 
         event = RiderLocationEvent.objects.create(
             rider=rider,
@@ -312,6 +342,7 @@ class RiderLocationUpdateView(APIView):
                 "latitude": str(event.latitude),
                 "longitude": str(event.longitude),
                 "recorded_at": event.recorded_at,
+                "assignment_id": assignment.id if assignment else None,
             },
             status=status.HTTP_201_CREATED,
         )
