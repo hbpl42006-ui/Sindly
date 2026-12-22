@@ -1,20 +1,30 @@
 "use client";
 import { createContext, useCallback, useContext, useState } from "react";
-import { initials } from "@/lib/format";
+import { KindArt, kindFor } from "./art";
 
 export function Skeleton({ className = "" }: { className?: string }) {
   return <div className={`skeleton ${className}`} />;
 }
 
-export function Avatar({ name, url, className = "", text = "text-2xl" }: { name: string; url?: string | null; className?: string; text?: string }) {
+export function Avatar({ name, url, className = "", hint }: { name: string; url?: string | null; className?: string; text?: string; hint?: string }) {
   const [failed, setFailed] = useState(false);
   if (url && !failed) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={url} alt={name} loading="lazy" onError={() => setFailed(true)} className={`object-cover ${className}`} />;
   }
+  // No photo yet: a soft category-tinted illustration instead of initials.
+  return <KindArt kind={kindFor(hint, name)} className={className} />;
+}
+
+/** Section title with Sindly's accent bar (matches the About / Help headers). */
+export function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
   return (
-    <div className={`flex items-center justify-center bg-brand-ring font-extrabold text-brand-dark ${text} ${className}`} aria-label={name}>
-      {initials(name)}
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <h2 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+        <span className="h-6 w-1.5 rounded-full bg-brand" />
+        {children}
+      </h2>
+      {aside}
     </div>
   );
 }

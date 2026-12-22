@@ -106,7 +106,7 @@ export function Header() {
         <div className="ml-auto flex items-center gap-2">
           <Link href="/cart" aria-label="Cart" className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-card">
             <ShoppingCart size={20} />
-            {count > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">{count}</span>}
+            {count > 0 && <span key={count} className="bump absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">{count}</span>}
           </Link>
           {!loading && (user ? (
             <Link href="/account" className="flex h-11 items-center gap-2 rounded-full bg-white px-3 text-sm font-semibold shadow-card">
@@ -141,7 +141,7 @@ export function MobileNav() {
           <Link key={href} href={href} className={`relative flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active ? "text-brand" : "text-muted"}`}>
             <Icon size={21} strokeWidth={active ? 2.5 : 2} />
             {label}
-            {!!badge && <span className="absolute right-[28%] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">{badge}</span>}
+            {!!badge && <span key={badge} className="bump absolute right-[28%] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">{badge}</span>}
           </Link>
         );
       })}
