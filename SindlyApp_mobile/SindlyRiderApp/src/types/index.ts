@@ -42,4 +42,6 @@ export interface DeliveryAssignment {
   customer_phone: string;
   customer_latitude: string | null;
   customer_longitude: string | null;
+  distance_km: number | null;
+  rider_earning: string;
 }

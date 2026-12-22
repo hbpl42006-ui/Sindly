@@ -172,3 +172,15 @@ class GuestIdentity(TimeStampedModel):
 
     def __str__(self):
         return f"Guest<{self.token}>"
+
+
+class PushDevice(TimeStampedModel):
+    """An Expo push token for one signed-in user on one device (customer / rider / merchant app)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_devices")
+    token = models.CharField(max_length=255, unique=True)
+    app = models.CharField(max_length=16, default="customer")  # customer | rider | merchant
+    platform = models.CharField(max_length=16, blank=True, default="")
+
+    def __str__(self):
+        return f"{self.app}:{self.user_id}"

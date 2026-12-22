@@ -1,7 +1,8 @@
 import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { useRiderAuth } from "../context/RiderAuthContext";
 import { RiderHistoryScreen } from "../screens/RiderHistoryScreen";
 import { RiderHomeScreen } from "../screens/RiderHomeScreen";
@@ -34,6 +35,8 @@ export function RootNavigator() {
           headerShadowVisible: false,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.muted,
+          tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
+          tabBarStyle: { borderTopWidth: 0, elevation: 14, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 12, minHeight: 62, paddingTop: 6 },
         }}
       >
         <Tab.Screen
@@ -41,7 +44,8 @@ export function RootNavigator() {
           component={RiderHomeScreen}
           options={{
             title: "Deliveries",
-            tabBarIcon: ({ size }) => <Text style={{ fontSize: size }}>🛵</Text>,
+            headerShown: false,
+            tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? "bicycle" : "bicycle-outline"} size={size + 2} color={color} />,
           }}
         />
         <Tab.Screen
@@ -49,7 +53,7 @@ export function RootNavigator() {
           component={RiderHistoryScreen}
           options={{
             title: "History",
-            tabBarIcon: ({ size }) => <Text style={{ fontSize: size }}>📋</Text>,
+            tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? "receipt" : "receipt-outline"} size={size} color={color} />,
           }}
         />
       </Tab.Navigator>

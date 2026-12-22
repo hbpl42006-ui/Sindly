@@ -53,7 +53,7 @@ export function RiderHistoryScreen() {
           <Text style={styles.meta}>{item.merchant_name}</Text>
           <Text style={styles.meta}>{item.customer_address}</Text>
           <Text style={styles.total}>
-            ₹{item.total_amount} · {item.payment_method.toUpperCase()}
+            You earned ₹{item.rider_earning}{item.distance_km != null ? ` · ${item.distance_km} km` : ""} · Order ₹{item.total_amount} {item.payment_method.toUpperCase()}
           </Text>
         </View>
       )}

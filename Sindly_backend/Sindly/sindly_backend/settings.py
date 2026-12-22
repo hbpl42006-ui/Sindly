@@ -439,3 +439,9 @@ if SENTRY_DSN and not TESTING:
         )
     except ImportError:
         logging.getLogger(__name__).warning("SENTRY_DSN is set but sentry-sdk is not installed.")
+
+# Push notifications (Expo push service) and rider payout formula (shown to riders per delivery).
+PUSH_ENABLED = env_bool("PUSH_ENABLED", True)
+RIDER_BASE_FEE = float(os.environ.get("RIDER_BASE_FEE", "25"))        # Rs, covers the first km
+RIDER_PER_KM = float(os.environ.get("RIDER_PER_KM", "8"))             # Rs per km after that
+RIDER_ROAD_FACTOR = float(os.environ.get("RIDER_ROAD_FACTOR", "1.3")) # straight line -> road distance

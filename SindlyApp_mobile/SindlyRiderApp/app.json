@@ -20,6 +20,7 @@
     },
     "plugins": [
       "expo-secure-store",
+      ["expo-notifications", { "color": "#FF6A1A" }],
       "@maplibre/maplibre-react-native",
       [
         "expo-location",

@@ -494,3 +494,29 @@ class ServiceZoneCheckView(APIView):
                 "zone": ServiceZoneSummarySerializer(zone).data if zone else None,
             }
         )
+
+
+class PushRegisterView(APIView):
+    """POST /api/v1/push/register/ {token, app, platform} — register this device for notifications.
+    DELETE with {token} unregisters it (call on logout)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from .models import PushDevice
+
+        token = str(request.data.get("token", "")).strip()
+        if not token.startswith(("ExponentPushToken[", "ExpoPushToken[")) or len(token) > 255:
+            raise ValidationError({"token": "Invalid push token."})
+        app = request.data.get("app") if request.data.get("app") in ("customer", "rider", "merchant") else "customer"
+        PushDevice.objects.update_or_create(
+            token=token,
+            defaults={"user": request.user, "app": app, "platform": str(request.data.get("platform", ""))[:16]},
+        )
+        return Response({"registered": True})
+
+    def delete(self, request):
+        from .models import PushDevice
+
+        PushDevice.objects.filter(token=str(request.data.get("token", "")), user=request.user).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

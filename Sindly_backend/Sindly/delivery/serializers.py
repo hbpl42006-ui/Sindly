@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .models import DeliveryAssignment, Rider
+from .payout import delivery_distance_km, rider_earning
 
 
 class RiderLoginSerializer(serializers.Serializer):
@@ -120,6 +121,8 @@ class DeliveryAssignmentSerializer(serializers.ModelSerializer):
         default=None,
     )
     customer_address = serializers.SerializerMethodField()
+    distance_km = serializers.SerializerMethodField()
+    rider_earning = serializers.SerializerMethodField()
     customer_phone = serializers.SerializerMethodField()
     customer_latitude = serializers.DecimalField(
         source="order.latitude_snapshot",
@@ -160,7 +163,15 @@ class DeliveryAssignmentSerializer(serializers.ModelSerializer):
             "customer_phone",
             "customer_latitude",
             "customer_longitude",
+            "distance_km",
+            "rider_earning",
         ]
+
+    def get_distance_km(self, obj):
+        return delivery_distance_km(obj.order)
+
+    def get_rider_earning(self, obj) -> str:
+        return str(rider_earning(delivery_distance_km(obj.order)))
 
     def get_items_count(self, obj) -> int:
         return sum(i.quantity for i in obj.order.items.all())

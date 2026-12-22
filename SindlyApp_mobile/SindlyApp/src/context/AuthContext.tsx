@@ -1,3 +1,5 @@
+import { registerForPush } from "../notifications";
+import { apiClient } from "../api/client";
 import React, {
   createContext,
   useCallback,
@@ -110,6 +112,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await clearTokens();
     setUser(null);
   }, []);
+
+  // Push notifications: register this device once the customer is signed in.
+  useEffect(() => {
+    if (user) void registerForPush(apiClient, "customer");
+  }, [user?.id]);
 
   const value = useMemo(
     () => ({

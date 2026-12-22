@@ -9,6 +9,8 @@ import {
   setRiderDutyStatus,
   verifyRiderLogin,
 } from "../api/rider";
+import { riderApi } from "../api/client";
+import { registerForPush } from "../notifications";
 import { RiderProfile } from "../types";
 
 interface RiderAuthContextValue {
@@ -41,6 +43,10 @@ export function RiderAuthProvider({ children }: { children: React.ReactNode }) {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    if (rider) void registerForPush(riderApi, "rider");
+  }, [rider?.id]);
 
   const loginWithOtp = useCallback(async (email: string, otp: string) => {
     const res = await verifyRiderLogin(email, otp);

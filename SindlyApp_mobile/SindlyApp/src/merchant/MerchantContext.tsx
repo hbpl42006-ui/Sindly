@@ -5,6 +5,8 @@ import {
   merchantLogin,
   setMerchantExpiredListener,
 } from "./api";
+import { registerForPush } from "../notifications";
+import { merchantClient } from "./api";
 import { MerchantStaff } from "./types";
 
 interface MerchantCtx {
@@ -43,6 +45,10 @@ export function MerchantProvider({ children }: { children: React.ReactNode }) {
     await clearMerchantSession();
     setStaff(null);
   }, []);
+
+  useEffect(() => {
+    if (staff) void registerForPush(merchantClient, "merchant");
+  }, [staff?.id]);
 
   const value = useMemo(
     () => ({

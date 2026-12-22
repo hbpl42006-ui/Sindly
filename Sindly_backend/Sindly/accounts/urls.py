@@ -6,6 +6,7 @@ from .views import (
     MeView,
     OTPRequestView,
     OTPVerifyView,
+    PushRegisterView,
     ServiceZoneCheckView,
 )
 
@@ -16,6 +17,7 @@ urlpatterns = [
     path("auth/otp/request/", OTPRequestView.as_view(), name="auth-otp-request"),
     path("auth/otp/verify/", OTPVerifyView.as_view(), name="auth-otp-verify"),
     path("auth/me/", MeView.as_view(), name="auth-me"),
+    path("push/register/", PushRegisterView.as_view(), name="push-register"),
     path("service-zones/check/", ServiceZoneCheckView.as_view(), name="service-zone-check"),
     *router.urls,
 ]
