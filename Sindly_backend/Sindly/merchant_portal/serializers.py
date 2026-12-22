@@ -174,7 +174,8 @@ class MerchantProductSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "slug", "created_at", "updated_at"]
+        # image_url is set only by the upload endpoint, never from request text.
+        read_only_fields = ["id", "slug", "image_url", "created_at", "updated_at"]
 
     def _build_unique_slug(self, merchant, name, exclude_id=None):
         base = slugify(name) or "product"

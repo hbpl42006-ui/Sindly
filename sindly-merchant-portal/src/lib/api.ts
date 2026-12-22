@@ -125,7 +125,6 @@ export async function createProduct(payload: {
   name: string;
   description: string;
   category: number | null;
-  image_url?: string;
   is_active: boolean;
   variants: {
     name: string;
@@ -192,3 +191,48 @@ export const updateCoupon = (id: number, payload: Partial<Coupon>) =>
 
 export const deactivateCoupon = (id: number) =>
   apiFetch<void>(`/merchant/coupons/${id}/`, { method: "DELETE" });
+
+export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/** Upload a product image (multipart). XHR is used so we can report progress. */
+export function uploadProductImage(
+  productId: number,
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<MerchantProduct> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_BASE_URL}/merchant/products/${productId}/image/`);
+    const token = getAccessToken();
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && onProgress) {
+        onProgress(Math.round((ev.loaded / ev.total) * 100));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Network error while uploading the image."));
+    xhr.onload = () => {
+      let data: { detail?: string } & Partial<MerchantProduct> = {};
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        /* non-JSON error body */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data as MerchantProduct);
+      } else {
+        reject(new Error(data.detail || `Image upload failed (${xhr.status}).`));
+      }
+    };
+    const form = new FormData();
+    form.append("image", file);
+    xhr.send(form);
+  });
+}
+
+export async function deleteProductImage(productId: number): Promise<MerchantProduct> {
+  return apiFetch<MerchantProduct>(`/merchant/products/${productId}/image/`, {
+    method: "DELETE",
+  });
+}

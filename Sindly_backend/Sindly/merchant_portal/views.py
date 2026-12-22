@@ -1,5 +1,10 @@
 from decimal import Decimal
 
+from catalog.images import (
+    ImageValidationError,
+    delete_stored_image,
+    save_product_image,
+)
 from catalog.models import Category, Product, ProductVariant
 from django.contrib.auth import authenticate, get_user_model
 from django.db import transaction
@@ -8,6 +13,7 @@ from django.utils import timezone
 from inventory.models import Inventory
 from orders.models import Order, OrderStatusHistory
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -254,6 +260,48 @@ class MerchantProductViewSet(viewsets.ModelViewSet):
         if self.request.user.is_authenticated and hasattr(self.request.user, "merchant_staff"):
             ctx["merchant"] = self.request.user.merchant_staff.merchant
         return ctx
+
+    @action(
+        detail=True,
+        methods=["post", "delete"],
+        url_path="image",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def image(self, request, pk=None):
+        """
+        POST   /merchant/products/{id}/image/  multipart field "image" (jpg/png/webp, <=5MB)
+        DELETE /merchant/products/{id}/image/  remove the current image
+
+        Replacing or removing an image also deletes the old file from storage.
+        """
+        product = self.get_object()  # scoped to this merchant -> 404 otherwise
+        old_url = product.image_url
+
+        if request.method == "DELETE":
+            product.image_url = ""
+            product.save(update_fields=["image_url", "updated_at"])
+            delete_stored_image(old_url)
+            return Response(self.get_serializer(product).data)
+
+        upload = request.FILES.get("image")
+        if upload is None:
+            return Response(
+                {"code": "IMAGE_REQUIRED", "detail": "Attach an image file in the 'image' field."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            name = save_product_image(upload, product)
+        except ImageValidationError as exc:
+            return Response(
+                {"code": "INVALID_IMAGE", "detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        from django.core.files.storage import default_storage
+
+        product.image_url = request.build_absolute_uri(default_storage.url(name))
+        product.save(update_fields=["image_url", "updated_at"])
+        delete_stored_image(old_url)
+        return Response(self.get_serializer(product).data)
 
 
 class MerchantInventoryUpdateView(APIView):

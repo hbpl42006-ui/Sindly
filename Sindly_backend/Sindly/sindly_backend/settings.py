@@ -246,7 +246,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"  # `manage.py collectstatic` target (serv
 # AWS_STORAGE_BUCKET_NAME (+ keys / endpoint) to use any S3-compatible bucket
 # such as OCI Object Storage. No bucket configured => local disk, as before.
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+# Production keeps uploads outside the git checkout (e.g. SINDLY_MEDIA_ROOT=/opt/sindly/media).
+MEDIA_ROOT = Path(os.environ.get("SINDLY_MEDIA_ROOT") or (BASE_DIR / "media"))
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

@@ -5,10 +5,14 @@ import { PortalShell } from "@/components/PortalShell";
 import {
   createProduct,
   deleteProduct,
+  deleteProductImage,
   fetchCategories,
   fetchProducts,
   updateInventory,
+  updateProduct,
+  uploadProductImage,
 } from "@/lib/api";
+import { ImageUpload } from "@/components/ImageUpload";
 import { CategoryOption, MerchantProduct } from "@/lib/types";
 
 export default function ProductsPage() {
@@ -27,6 +31,37 @@ export default function ProductsPage() {
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("10");
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState<MerchantProduct | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const resetForm = () => {
+    setEditing(null);
+    setName("");
+    setDescription("");
+    setSku("");
+    setPrice("");
+    setStock("10");
+    setImageFile(null);
+    setRemoveImage(false);
+    setProgress(null);
+    setShowForm(false);
+  };
+
+  const startEdit = (p: MerchantProduct) => {
+    setEditing(p);
+    setName(p.name);
+    setDescription(p.description || "");
+    setCategoryId(p.category ? String(p.category) : "");
+    setImageFile(null);
+    setRemoveImage(false);
+    setNotice(null);
+    setError(null);
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,34 +87,58 @@ export default function ProductsPage() {
     load();
   }, [load]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
+    setNotice(null);
+    let saved: MerchantProduct | null = editing;
     try {
-      await createProduct({
-        name: name.trim(),
-        description: description.trim(),
-        category: categoryId ? Number(categoryId) : null,
-        is_active: true,
-        variants: [
-          {
-            name: variantName.trim(),
-            sku: sku.trim(),
-            price: price.trim(),
-            initial_stock: Number(stock) || 0,
-          },
-        ],
-      });
-      setName("");
-      setDescription("");
-      setSku("");
-      setPrice("");
-      setStock("10");
-      setShowForm(false);
+      // 1) text fields first
+      if (editing) {
+        saved = await updateProduct(editing.id, {
+          name: name.trim(),
+          description: description.trim(),
+          category: categoryId ? Number(categoryId) : null,
+        });
+      } else {
+        saved = await createProduct({
+          name: name.trim(),
+          description: description.trim(),
+          category: categoryId ? Number(categoryId) : null,
+          is_active: true,
+          variants: [
+            {
+              name: variantName.trim(),
+              sku: sku.trim(),
+              price: price.trim(),
+              initial_stock: Number(stock) || 0,
+            },
+          ],
+        });
+      }
+      // 2) then the image, for that same product
+      if (imageFile) {
+        setProgress(0);
+        await uploadProductImage(saved.id, imageFile, setProgress);
+      } else if (editing && removeImage && editing.image_url) {
+        await deleteProductImage(saved.id);
+      }
+      setProgress(null);
+      resetForm();
+      setNotice(editing ? "Product updated." : "Product added.");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create product.");
+      setProgress(null);
+      const msg = err instanceof Error ? err.message : "Could not save product.";
+      if (saved && !editing) {
+        // Product exists already; switch to edit mode so a retry only re-uploads the image.
+        setEditing(saved);
+        setError(`Product was saved, but the image failed: ${msg} Fix it and press Save again.`);
+        await load();
+      } else {
+        setError(msg);
+      }
     } finally {
       setSaving(false);
     }
@@ -134,7 +193,7 @@ export default function ProductsPage() {
           </p>
         </div>
         <button
-          onClick={() => setShowForm((s) => !s)}
+          onClick={() => (showForm ? resetForm() : setShowForm(true))}
           className="px-4 py-2 bg-orange-600 text-white text-sm font-semibold rounded-lg hover:bg-orange-700"
         >
           {showForm ? "Cancel" : "+ Add Product"}
@@ -147,11 +206,28 @@ export default function ProductsPage() {
         </div>
       )}
 
+      {notice && (
+        <div className="mb-4 p-3 rounded-lg bg-green-50 border border-green-200 text-green-700 text-sm">
+          {notice}
+        </div>
+      )}
+
       {showForm && (
         <form
-          onSubmit={handleCreate}
+          onSubmit={handleSave}
           className="bg-white border border-slate-200 rounded-xl p-5 mb-6 grid grid-cols-1 md:grid-cols-2 gap-4"
         >
+          <div className="md:col-span-2 -mb-2 text-sm font-semibold text-slate-800">
+            {editing ? `Edit product: ${editing.name}` : "New product"}
+          </div>
+          <ImageUpload
+            existingUrl={editing?.image_url}
+            file={imageFile}
+            onFile={setImageFile}
+            removed={removeImage}
+            onRemoveExisting={setRemoveImage}
+            progress={progress}
+          />
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">
               Product Name *
@@ -189,6 +265,8 @@ export default function ProductsPage() {
               className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
             />
           </div>
+          {!editing && (
+            <>
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">
               Variant Name *
@@ -237,13 +315,15 @@ export default function ProductsPage() {
               className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
             />
           </div>
+            </>
+          )}
           <div className="md:col-span-2">
             <button
               type="submit"
               disabled={saving}
               className="px-5 py-2 bg-orange-600 text-white text-sm font-semibold rounded-lg hover:bg-orange-700 disabled:opacity-60"
             >
-              {saving ? "Saving..." : "Save Product"}
+              {saving ? (progress !== null ? "Uploading image..." : "Saving...") : editing ? "Save Changes" : "Save Product"}
             </button>
           </div>
         </form>
@@ -258,20 +338,43 @@ export default function ProductsPage() {
               key={product.id}
               className="bg-white border border-slate-200 rounded-xl p-5"
             >
-              <div className="flex items-start justify-between mb-3">
-                <div>
-                  <h2 className="font-bold text-slate-900">{product.name}</h2>
-                  <p className="text-xs text-slate-500">
-                    {product.category_name || "Uncategorized"} ·{" "}
-                    {product.is_active ? "Active" : "Inactive"}
-                  </p>
+              <div className="flex items-start justify-between mb-3 gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-14 h-14 shrink-0 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] text-slate-400">
+                    {product.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={product.image_url}
+                        alt={product.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      "No image"
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-slate-900 truncate">{product.name}</h2>
+                    <p className="text-xs text-slate-500">
+                      {product.category_name || "Uncategorized"} ·{" "}
+                      {product.is_active ? "Active" : "Inactive"}
+                    </p>
+                  </div>
                 </div>
-                <button
-                  onClick={() => handleDelete(product.id)}
-                  className="text-xs text-red-600 font-medium hover:underline"
-                >
-                  Delete
-                </button>
+                <div className="flex gap-3 shrink-0">
+                  <button
+                    onClick={() => startEdit(product)}
+                    className="text-xs text-orange-600 font-medium hover:underline"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => handleDelete(product.id)}
+                    className="text-xs text-red-600 font-medium hover:underline"
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2">
