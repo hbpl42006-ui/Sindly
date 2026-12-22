@@ -4,7 +4,7 @@ import { BUSINESS, CATEGORY_GROUPS, HOW_IT_WORKS, MISSION, URLS, WHY_SINDLY } fr
 
 export const metadata: Metadata = {
   title: "About Sindly",
-  description: "Sindly brings groceries and everyday essentials from neighbourhood stores in Lucknow and Gorakhpur to your door.",
+  description: "Sindly brings groceries and everyday essentials from neighbourhood stores in Tamkuhi Raj and Kushinagar to your door.",
 };
 
 export default function About() {
@@ -28,7 +28,7 @@ export default function About() {
         <blockquote className="border-l-4 border-brand pl-4 text-lg font-semibold leading-relaxed sm:text-xl">{MISSION}</blockquote>
         <p className="mt-4 leading-relaxed text-ink-soft">
           Sindly began in {BUSINESS.location.split(",")[0]} with a simple belief: the best store for your order is usually the one nearest to you.
-          We started in Lucknow and Gorakhpur and are growing one neighbourhood at a time.
+          We started in Tamkuhi Raj and Kushinagar and are growing one neighbourhood at a time.
         </p>
       </section>
 

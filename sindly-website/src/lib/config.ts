@@ -9,7 +9,7 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://sindly.sto
 
 export const SUPPORT_EMAIL = "support@sindly.store";
 export const SUPPORT_PHONE: string = "6388735208";
-export const CITIES = "Lucknow and Gorakhpur";
+export const CITIES = "Tamkuhi Raj and Kushinagar";
 
 /** Store-owner portal (separate app). */
 export const MERCHANT_PORTAL_URL = "https://merchant.sindly.store";

@@ -12,7 +12,7 @@ export function AddressForm({ existing, onSaved, onCancel }: { existing?: Custom
   const [label, setLabel] = useState<AddressLabel>(existing?.label ?? "home");
   const [line, setLine] = useState(existing?.address_line ?? "");
   const [landmark, setLandmark] = useState(existing?.landmark ?? "");
-  const [city, setCity] = useState(existing?.city ?? "Lucknow");
+  const [city, setCity] = useState(existing?.city ?? "Tamkuhi Raj");
   const [pincode, setPincode] = useState(existing?.pincode ?? "");
   const [isDefault, setIsDefault] = useState(existing?.is_default ?? false);
   const [zone, setZone] = useState<{ ok: boolean; text: string } | null>(null);
