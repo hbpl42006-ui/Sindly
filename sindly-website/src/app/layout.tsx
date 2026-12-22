@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   description,
   applicationName: "Sindly",
   icons: { icon: "/favicon.png" },
+  verification: { google: "hcJK-3g9bIhtcd7AZlI3vhLBkH2VmGwcyzdHkFxvKh0" }, // Google Search Console
   openGraph: { type: "website", siteName: "Sindly", title: "Sindly — Groceries & essentials delivered fast", description, url: SITE_URL, images: ["/logo.png"] },
   twitter: { card: "summary", title: "Sindly", description },
 };
