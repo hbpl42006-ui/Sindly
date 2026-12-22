@@ -5,6 +5,9 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React from "react";
 import { Image, Text, View } from "react-native";
 import { CartBadgeIcon } from "../components/CartBadgeIcon";
+import { AboutScreen } from "../screens/AboutScreen";
+import { HelpScreen } from "../screens/HelpScreen";
+import { WebPageScreen } from "../screens/WebPageScreen";
 import { AccountScreen } from "../screens/AccountScreen";
 import { AddressFormScreen } from "../screens/AddressFormScreen";
 import { AddressListScreen } from "../screens/AddressListScreen";
@@ -163,6 +166,13 @@ function AccountStackNavigator() {
         name="OrderDetail"
         component={OrderDetailScreen}
         options={{ title: "Order Details" }}
+      />
+      <AccountStack.Screen name="About" component={AboutScreen} options={{ title: "About Sindly" }} />
+      <AccountStack.Screen name="Help" component={HelpScreen} options={{ title: "Help & Support" }} />
+      <AccountStack.Screen
+        name="WebPage"
+        component={WebPageScreen}
+        options={({ route }) => ({ title: route.params.title })}
       />
     </AccountStack.Navigator>
   );

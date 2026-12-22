@@ -17,12 +17,23 @@ import { InitialsAvatar } from "../components/InitialsAvatar";
 import { LoadingView } from "../components/StateView";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import { PillHeader, SindlyDot } from "../components/info";
+import { URLS } from "../content/business";
 import { useMerchant } from "../merchant/MerchantContext";
 import { AccountStackParamList } from "../navigation/types";
 import { colors, radius, shadow, spacing, typography } from "../theme/colors";
 import { CustomerAddress } from "../types";
 
 type Props = NativeStackScreenProps<AccountStackParamList, "AccountHome">;
+
+const SUPPORT_LINKS: { label: string; screen?: "Help" | "About"; url?: string }[] = [
+  { label: "Help & Support", screen: "Help" },
+  { label: "About Us", screen: "About" },
+  { label: "Privacy Policy", url: URLS.privacy },
+  { label: "Terms & Conditions", url: URLS.terms },
+  { label: "Shipping & Delivery Policy", url: URLS.shipping },
+  { label: "Cancellation & Refund Policy", url: URLS.refund },
+];
 
 export function AccountScreen({ navigation }: Props) {
   const { user, isAuthenticated, loading, logout } = useAuth();
@@ -112,6 +123,21 @@ export function AccountScreen({ navigation }: Props) {
               : "Items you add to your cart will be kept when you log in."}
           </Text>
         </View>
+
+      <PillHeader label="Support" style={{ marginTop: spacing.md }} />
+      <View style={styles.supportCard}>
+        {SUPPORT_LINKS.map((l, i) => (
+          <TouchableOpacity
+            key={l.label}
+            style={[styles.supportRow, i > 0 && styles.supportRowBorder]}
+            onPress={() => (l.screen ? navigation.navigate(l.screen) : navigation.navigate("WebPage", { title: l.label, url: l.url! }))}
+          >
+            <SindlyDot />
+            <Text style={styles.supportText}>{l.label}</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </TouchableOpacity>
+        ))}
+      </View>
 
       <TouchableOpacity
         style={{ alignItems: "center", paddingVertical: spacing.lg }}
@@ -212,6 +238,21 @@ export function AccountScreen({ navigation }: Props) {
         </View>
       )}
 
+      <PillHeader label="Support" style={{ marginTop: spacing.md }} />
+      <View style={styles.supportCard}>
+        {SUPPORT_LINKS.map((l, i) => (
+          <TouchableOpacity
+            key={l.label}
+            style={[styles.supportRow, i > 0 && styles.supportRowBorder]}
+            onPress={() => (l.screen ? navigation.navigate(l.screen) : navigation.navigate("WebPage", { title: l.label, url: l.url! }))}
+          >
+            <SindlyDot />
+            <Text style={styles.supportText}>{l.label}</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </TouchableOpacity>
+        ))}
+      </View>
+
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
         <Ionicons name="log-out-outline" size={20} color={colors.danger} />
         <Text style={styles.logoutText}>Log out</Text>
@@ -228,6 +269,10 @@ export function AccountScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  supportCard: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, marginBottom: spacing.lg, overflow: "hidden" },
+  supportRow: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: spacing.lg, paddingVertical: 15 },
+  supportRowBorder: { borderTopWidth: 1, borderTopColor: colors.border },
+  supportText: { flex: 1, ...typography.bodyMedium, color: colors.ink },
   shareText: { color: colors.primary, fontWeight: "700", fontSize: 13 },
   sharePill: { backgroundColor: colors.primarySoft, paddingHorizontal: spacing.md, minHeight: 36, justifyContent: "center", borderRadius: radius.pill },
   menuIconWrap: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },

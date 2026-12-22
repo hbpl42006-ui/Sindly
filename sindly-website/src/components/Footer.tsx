@@ -23,6 +23,7 @@ export function Footer() {
           <p className="mb-2 text-sm font-bold">Company</p>
           <ul className={col}>
             <li><Link href="/about" className="hover:text-brand">About Sindly</Link></li>
+            <li><Link href="/help" className="hover:text-brand">Help &amp; Support</Link></li>
             <li><Link href="/contact" className="hover:text-brand">Contact us</Link></li>
             <li><a href={MERCHANT_PORTAL_URL} className="hover:text-brand">Merchant login</a></li>
           </ul>
@@ -32,6 +33,7 @@ export function Footer() {
           <ul className={col}>
             <li><Link href="/privacy" className="hover:text-brand">Privacy Policy</Link></li>
             <li><Link href="/terms" className="hover:text-brand">Terms &amp; Conditions</Link></li>
+            <li><Link href="/shipping" className="hover:text-brand">Shipping &amp; Delivery</Link></li>
             <li><Link href="/refund" className="hover:text-brand">Refund &amp; Cancellation</Link></li>
             <li><a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-brand">{SUPPORT_EMAIL}</a></li>
           </ul>

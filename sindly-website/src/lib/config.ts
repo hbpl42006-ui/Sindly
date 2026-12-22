@@ -8,7 +8,7 @@ export const WS_BASE = API_BASE.replace(/\/api\/v1\/$/, "").replace(/^http/i, "w
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://sindly.store").replace(/\/$/, "");
 
 export const SUPPORT_EMAIL = "support@sindly.store";
-export const SUPPORT_PHONE: string = ""; // fill in to show a phone number on the contact page
+export const SUPPORT_PHONE: string = "6388735208";
 export const CITIES = "Lucknow and Gorakhpur";
 
 /** Store-owner portal (separate app). */

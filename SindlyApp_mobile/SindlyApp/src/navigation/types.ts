@@ -21,6 +21,9 @@ export type AccountStackParamList = {
   AddressForm: { address?: CustomerAddress };
   Orders: undefined;
   OrderDetail: { orderId: number };
+  About: undefined;
+  Help: undefined;
+  WebPage: { title: string; url: string };
 };
 
 export type RootTabParamList = {
