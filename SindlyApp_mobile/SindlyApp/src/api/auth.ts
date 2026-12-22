@@ -44,7 +44,7 @@ export async function updateProfile(
 // ---- Email OTP (current login channel while SMS/DLT is pending). The phone functions above are
 // kept so switching back to SMS later is a one-line change in AuthContext.
 export async function requestEmailOtp(email: string): Promise<EmailOtpRequestResponse> {
-  const { data } = await apiClient.post<EmailOtpRequestResponse>("auth/otp/request/", { email });
+  const { data } = await apiClient.post<EmailOtpRequestResponse>("auth/otp/request/", { email }, { timeout: 30000 });
   return data;
 }
 
@@ -55,6 +55,8 @@ export async function verifyEmailOtp(
 ): Promise<OtpVerifyResponse> {
   const payload: Record<string, string> = { email, otp };
   if (guestId) payload.guest_id = guestId;
-  const { data } = await apiClient.post<OtpVerifyResponse>("auth/otp/verify/", payload);
+  const { data } = await apiClient.post<OtpVerifyResponse>("auth/otp/verify/", payload, {
+    timeout: 30000, // first login creates the account; do not give up at 10s on slow mobile data
+  });
   return data;
 }
